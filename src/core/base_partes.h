@@ -1,0 +1,35 @@
+#pragma once
+#include <cstdint>
+#include <vector>
+#include "core/math.h"
+
+// Partes da base humana hm08 que o corpo do caçador mantém: a cabeça (com o rosto, os olhos e as
+// orelhas em que o cabelo foi calibrado), as mãos (os dedos fecham no revólver) e os pés. O resto
+// do corpo é gerado por código a partir da escultura de referência (core/corpo_procedural).
+//
+// Tudo no espaço cru do hm08: metros, 1,80 m de altura, A-pose, antes das deformações de
+// corpoHumanoBase. Índice 0 = lado esquerdo do personagem (+x), 1 = direito.
+
+// Emendas (planos de corte) no espaço cru, medidas no hm08:
+inline constexpr float Y_EMENDA_PESCOCO = 1.55f;    // abaixo do queixo, acima dos ombros
+inline constexpr float Y_EMENDA_TORNOZELO = .12f;   // o ponto mais fino acima do pé
+// Pulso esquerdo: plano perpendicular ao antebraço, logo antes da mão. O direito é o espelho em x.
+inline constexpr Vec3f PULSO_ESQUERDO{.452f, 1.180f, .110f};
+inline constexpr Vec3f ANTEBRACO_ESQUERDO{.11f, -.097f, .078f};  // do cotovelo para o pulso (não unitário)
+
+struct Borda {
+    std::vector<uint32_t> anel;  // vértices em ordem, anti-horário olhando pelo lado da normal
+    Vec3f centro{};
+    Vec3f normal{};              // unitária, aponta para fora da parte mantida (para o corpo novo)
+};
+
+struct PartesMantidas {
+    std::vector<Vec3f> pos;
+    std::vector<uint32_t> idx;   // triângulos
+    Borda pescoco, pulso[2], tornozelo[2];
+};
+
+PartesMantidas partesMantidasDaBase();
+
+// Vértices da malha hm08 inteira (para comparar a economia).
+extern const uint32_t N_VERTICES_HM08;
