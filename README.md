@@ -240,7 +240,7 @@ cabelo não atravessar o corpo, há três camadas:
    e das orelhas, que entram como volumes sólidos. O cabelo longo cai até assentar nos ombros.
 2. **Apoio por vértice**: cada vértice guarda o plano da pele mais próxima e o osso que a move
    (`VertPele::apoio*`). Em movimento, ele não atravessa esse plano.
-3. **Volumes justos**: orelhas, pescoço e alto do tronco (`ColisoresCabelo`, medidas em
+3. **Volumes justos**: orelhas, pescoço e omoplatas (`ColisoresCabelo`, medidas em
    `cabelo_corpo.h`) seguram os cantos côncavos. A física e o shader usam os mesmos volumes.
 
 `posicaoDaFita` (core) repete em C++ a conta do shader. Os testes em `tests/test_cabelo_corpo.cpp`
@@ -249,6 +249,38 @@ girando. Se mexer no shader, mexa nela também.
 
 ```bash
 ./build/testes --test-case='cabelo*,superficie*,base humana*'
+```
+
+### Corpo do caçador
+
+O corpo é gerado por código a partir de uma escultura de referência feita no Blender; a escultura
+não vai no jogo, só as medidas dela. Do hm08 (MakeHuman, CC0) ficam só a cabeça (o rosto e as
+orelhas em que o cabelo foi calibrado), as mãos e os pés.
+
+- **Medidas** (`src/core/corpo_perfis.inc`, gerado): cada parte (tronco, pescoço, braço, antebraço,
+  coxa, canela) é uma série de anéis, e cada anel guarda o contorno da escultura numa série de Fourier.
+- **Montagem** (`src/core/corpo_procedural.cpp`): os anéis viram tubos costurados às bordas das
+  partes mantidas (`src/core/base_partes.cpp`). Na pelve, onde o tronco se divide nas coxas, o corpo é
+  uma superfície implícita (`src/core/superficie_implicita.cpp`) que passa das coxas para o tronco
+  pela altura. As constantes no topo de cada parte (passos, alturas da mistura) dizem o porquê.
+- **Ossos**: `influencias` em `src/core/human_base.cpp` dá os pesos pela posição, no espaço cru.
+
+Para medir de novo depois de mudar a escultura (testado no Blender 5.3; roda local, sem rede):
+
+```bash
+blender --background --factory-startup --python tools/medir_referencia.py -- escultura.glb src/core/corpo_perfis.inc
+./build/testes --test-case='perfis*,corpo*,base*,cabelo*'
+```
+
+A escultura precisa estar em pé, em A-pose, com a frente para onde os dedos dos pés apontam; o
+script normaliza a altura para 1,80 m. Ele imprime o erro de cada parte em milímetros.
+
+Os dados do hm08 embutidos (`src/core/human_base_data.inc`) já vêm recortados às partes mantidas.
+Se a base for gerada de novo por `tools/generate_human_base.py`, recorte depois:
+
+```bash
+g++ -O2 -std=c++17 -Isrc tools/recortar_base.cpp build/libcore.a -o build/recortar_base.exe
+build/recortar_base.exe src/core/human_base_data.inc
 ```
 
 ## Como compilar

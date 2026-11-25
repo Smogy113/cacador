@@ -7,10 +7,6 @@
 #include "core/body.h"
 #include "core/corpo_procedural.h"
 
-namespace {
-#include "core/human_base_data.inc"
-}
-
 TEST_CASE("base humana compacta: anatomia completa dentro do orçamento") {
     Visual v;
     v.corpoBase=true;
@@ -101,10 +97,11 @@ TEST_CASE("base humana: topo do deltoide acompanha o braco ao baixar") {
     for (float lado : {-1.f, 1.f}) {
         float queda = 0.f;
         int vertices = 0;
-        for (size_t i = 0; i < HUMANO_VERTICES; ++i) {
-            // Seleciona o topo do ombro na malha fonte, antes dos ajustes de proporcao.
-            float x = lado * HUMANO_POS[3 * i] * .0001f;
-            float y = HUMANO_POS[3 * i + 1] * .0001f;
+        static const MalhaPele cru = corpoProceduralCru(partesMantidasDaBase());  // mesmos índices, espaço cru
+        for (size_t i = 0; i < cru.v.size(); ++i) {
+            // Seleciona o topo do ombro na malha crua, antes dos ajustes de proporcao.
+            float x = lado * cru.v[i].pos.x;
+            float y = cru.v[i].pos.y;
             if (x < .214f || x > .26f || y < 1.455f) continue;
             const VertPele& v = malha.v[i];
             Vec3f animado = matrizes[v.osso[0]].ponto(v.pos) * v.peso

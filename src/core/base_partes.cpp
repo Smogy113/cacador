@@ -7,7 +7,7 @@
 namespace {
 #include "core/human_base_data.inc"
 
-Vec3f posicaoCrua(uint32_t i) { return Vec3f{HUMANO_POS[i * 3], HUMANO_POS[i * 3 + 1], HUMANO_POS[i * 3 + 2]} * 1e-4f; }
+Vec3f posicaoCrua(uint32_t i) { return Vec3f{float(HUMANO_POS[i * 3]), float(HUMANO_POS[i * 3 + 1]), float(HUMANO_POS[i * 3 + 2])} * 1e-4f; }
 
 // Lado do pulso (0 esquerdo, 1 direito): ponto e direção do antebraço espelhados em x.
 Vec3f pontoDoPulso(int lado) { return {lado ? -PULSO_ESQUERDO.x : PULSO_ESQUERDO.x, PULSO_ESQUERDO.y, PULSO_ESQUERDO.z}; }
@@ -21,13 +21,14 @@ bool naMao(Vec3f p, int lado) {
     return dot(p - pontoDoPulso(lado), eixoDoAntebraco(lado)) > 0.f;
 }
 
-bool mantido(Vec3f p) {
+}  // namespace
+
+// Cabeça (acima da emenda do pescoço), pés (abaixo do tornozelo) e mãos (além do plano do pulso).
+bool mantidoNaBase(Vec3f p) {
     if (p.y >= Y_EMENDA_PESCOCO && std::abs(p.x) < .2f) return true;  // cabeça
     if (p.y <= Y_EMENDA_TORNOZELO) return true;                       // pés
     return naMao(p, 0) || naMao(p, 1);
 }
-
-}  // namespace
 
 // Laços de borda: arestas que só um triângulo usa, seguidas na ordem dos triângulos.
 std::vector<std::vector<uint32_t>> lacosDeBorda(const std::vector<uint32_t>& idx) {
@@ -72,14 +73,13 @@ Borda bordaDe(const std::vector<uint32_t>& laco, const std::vector<Vec3f>& pos, 
     return b;
 }
 
-const uint32_t N_VERTICES_HM08 = HUMANO_VERTICES;
 
 PartesMantidas partesMantidasDaBase() {
     PartesMantidas p;
     std::vector<int64_t> novo(HUMANO_VERTICES, -1);
     for (uint32_t t = 0; t + 2 < HUMANO_INDICES; t += 3) {
         const uint32_t tri[3] = {HUMANO_IDX[t], HUMANO_IDX[t + 1], HUMANO_IDX[t + 2]};
-        if (!std::all_of(tri, tri + 3, [](uint32_t i) { return mantido(posicaoCrua(i)); })) continue;
+        if (!std::all_of(tri, tri + 3, [](uint32_t i) { return mantidoNaBase(posicaoCrua(i)); })) continue;
         for (uint32_t i : tri) {
             if (novo[i] < 0) {
                 novo[i] = int64_t(p.pos.size());

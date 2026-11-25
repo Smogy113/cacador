@@ -31,8 +31,13 @@ struct PartesMantidas {
 
 PartesMantidas partesMantidasDaBase();
 
-// Vértices da malha hm08 inteira (para comparar a economia).
-extern const uint32_t N_VERTICES_HM08;
+// Vértices da malha hm08 inteira, antes do recorte dos dados embutidos (para comparar a economia).
+inline constexpr uint32_t N_VERTICES_HM08 = 13380;
+
+// O que fica do hm08 (posição no espaço cru): é o critério de tools/recortar_base.cpp, que deixa nos
+// dados embutidos só essas partes. partesMantidasDaBase aplica de novo (não muda nada em dados já
+// recortados; com a base inteira, gerada de novo e ainda não recortada, o corpo sai igual).
+bool mantidoNaBase(Vec3f p);
 
 // Laços de borda de uma malha (arestas que só um triângulo usa), na ordem dos triângulos.
 std::vector<std::vector<uint32_t>> lacosDeBorda(const std::vector<uint32_t>& idx);
