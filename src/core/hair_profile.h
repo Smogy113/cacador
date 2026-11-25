@@ -37,7 +37,7 @@ struct ColisoresCabelo {
     float raioCranio = 0, raioPescoco = 0, raioOmbros = 0;
     Vec3f orelha{}, raiosOrelha{};  // orelha direita (+x), presa à cabeça; a esquerda é o espelho em x
     Vec3f pescocoA{}, pescocoB{}, raiosPescocoJusto{};  // pescoço justo, preso ao osso do pescoço
-    Vec3f troncoA{}, troncoB{}, raiosTronco{};          // alto do tronco, preso ao osso do peito
+    Vec3f troncoA{}, troncoB{}, raiosTronco{};          // omoplata direita (a esquerda é o espelho), no peito
     bool temVolumesJustos() const { return raiosOrelha.x > 0.f; }
 };
 

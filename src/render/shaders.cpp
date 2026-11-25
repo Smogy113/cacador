@@ -1925,7 +1925,8 @@ static_assert(PEITO == 2 && PESCOCO == 3 && CABECA == 4, "Sincronizar OSSO_* em 
 uniform vec4 cabeloCurvas[GUIAS_CABELO], cabeloPontasYZ[GUIAS_CABELO / 2];
 uniform vec3 cabeloCentro, cabeloRaios;
 uniform float cabeloAtivo;
-// Volumes justos (orelha direita: centro, raios; pescoço: a, b, raios; tronco: a, b, raios).
+// Volumes justos (orelha direita: centro, raios; pescoço: a, b, raios; omoplata direita: a, b, raios).
+// As orelhas e as omoplatas esquerdas são o espelho em x.
 // [0].w = 1 quando existem. Montado por volumesParaShader (core/hair_physics).
 uniform vec4 cabeloVolumes[8];
 // Apoio de cada vértice de fita (VertPele::apoio*): osso da pele mais próxima, normal dela e folga.
@@ -2008,7 +2009,9 @@ vec3 afastarDosVolumesJustos(vec3 p) {
     p = afastarDoVolume(p, ossos[OSSO_CABECA], orelha, orelha, cabeloVolumes[1].xyz);
     p = afastarDoVolume(p, ossos[OSSO_CABECA], orelhaE, orelhaE, cabeloVolumes[1].xyz);
     p = afastarDoVolume(p, ossos[OSSO_PESCOCO], cabeloVolumes[2].xyz, cabeloVolumes[3].xyz, cabeloVolumes[4].xyz);
-    return afastarDoVolume(p, ossos[OSSO_PEITO], cabeloVolumes[5].xyz, cabeloVolumes[6].xyz, cabeloVolumes[7].xyz);
+    vec3 espelho = vec3(-1.0, 1.0, 1.0);
+    p = afastarDoVolume(p, ossos[OSSO_PEITO], cabeloVolumes[5].xyz, cabeloVolumes[6].xyz, cabeloVolumes[7].xyz);
+    return afastarDoVolume(p, ossos[OSSO_PEITO], cabeloVolumes[5].xyz * espelho, cabeloVolumes[6].xyz * espelho, cabeloVolumes[7].xyz);
 }
 // Vértice de fita já posado: curva da física, apoio na pele e volumes justos (posicaoDaFita no core).
 vec3 moverMecha(mat4 S, vec3 posado, float w, out vec3 inclinacao) {

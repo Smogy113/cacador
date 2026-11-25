@@ -33,3 +33,8 @@ PartesMantidas partesMantidasDaBase();
 
 // Vértices da malha hm08 inteira (para comparar a economia).
 extern const uint32_t N_VERTICES_HM08;
+
+// Laços de borda de uma malha (arestas que só um triângulo usa), na ordem dos triângulos.
+std::vector<std::vector<uint32_t>> lacosDeBorda(const std::vector<uint32_t>& idx);
+// Borda a partir de um laço: centro, normal dada e ordem anti-horária olhando pelo lado da normal.
+Borda bordaDe(const std::vector<uint32_t>& laco, const std::vector<Vec3f>& pos, Vec3f normal);

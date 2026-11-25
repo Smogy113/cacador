@@ -5,6 +5,7 @@
 
 #include "core/anim.h"
 #include "core/body.h"
+#include "core/corpo_procedural.h"
 
 namespace {
 #include "core/human_base_data.inc"
@@ -15,8 +16,8 @@ TEST_CASE("base humana compacta: anatomia completa dentro do orçamento") {
     v.corpoBase=true;
     v.semCabelo=true;
     MalhaPele m=corpoHumano({1.8f,1.f,1.f,1.f},v);
-    CHECK(m.triangulos() >= 26000);
-    CHECK(m.triangulos() <= 28000);
+    CHECK(m.triangulos() >= 20000);  // corpo procedural + cabeça, mãos e pés do hm08 (core/corpo_procedural)
+    CHECK(m.triangulos() <= 27000);
     CHECK(m.v.size() < 15000);
     CHECK(m.v.size() < 65535);
 
@@ -139,7 +140,8 @@ TEST_CASE("base humana: ombros nao esticam nas poses de jogo") {
                     maiorAlongamento = std::max(maiorAlongamento, len(deformar(a) - deformar(b)) - len(a.pos - b.pos));
                 }
             }
-            CHECK(maiorAlongamento < .08f * (proporcoes.altura / 1.8f));
+            // 9 cm: o tronco procedural tem triângulos maiores cruzando a passagem do peso do peito para o braço.
+            CHECK(maiorAlongamento < .09f * (proporcoes.altura / 1.8f));
         }
     }
 }
@@ -167,6 +169,18 @@ TEST_CASE("base humana: transicao das pernas permanece continua ao andar") {
     CHECK(maiorAlongamento < .045f);
 }
 
+TEST_CASE("base humana: escala acompanha a altura") {
+    Visual visual;
+    visual.corpoBase = true;
+    for (float altura : {1.6f, 2.0f}) {
+        const MalhaPele m = corpoHumanoBase({altura, 1.f, 1.f, 1.f}, visual);
+        float minimo = 10.f, maximo = -10.f;
+        for (const VertPele& v : m.v) minimo = std::min(minimo, v.pos.y), maximo = std::max(maximo, v.pos.y);
+        CHECK(minimo == doctest::Approx(0.f).epsilon(.002));
+        CHECK(maximo == doctest::Approx(altura).epsilon(.002));
+    }
+}
+
 TEST_CASE("base humana: proporcoes nao alteram os pesos do rig") {
     Visual visual;
     visual.corpoBase = true;
@@ -191,14 +205,12 @@ TEST_CASE("base humana: punhos preservam a geometria nas poses") {
         calcularMatrizes(esqueleto, pose, matrizes);
         float maiorAlongamento = 0.f;
         float maiorRazao = 0.f;
-        for (size_t i = 0; i < HUMANO_INDICES; i += 3) {
+        // Mesmos índices da malha montada, antes das deformações (o espaço cru, em A-pose).
+        static const MalhaPele cru = corpoProceduralCru(partesMantidasDaBase());
+        for (size_t i = 0; i < cru.idx.size(); i += 3) {
             for (int lado = 0; lado < 3; ++lado) {
-                uint16_t ia = HUMANO_IDX[i + lado], ib = HUMANO_IDX[i + (lado + 1) % 3];
-                auto original = [](uint16_t indice) {
-                    return Vec3f{HUMANO_POS[indice * 3] * .0001f, HUMANO_POS[indice * 3 + 1] * .0001f,
-                                 HUMANO_POS[indice * 3 + 2] * .0001f};
-                };
-                Vec3f a = original(ia), b = original(ib), meio = (a + b) * .5f;
+                uint16_t ia = cru.idx[i + lado], ib = cru.idx[i + (lado + 1) % 3];
+                Vec3f a = cru.v[ia].pos, b = cru.v[ib].pos, meio = (a + b) * .5f;
                 if (std::abs(meio.x) < .38f || meio.y < .90f || meio.y > 1.22f) continue;
                 auto deformar = [&](const VertPele& v) {
                     return matrizes[v.osso[0]].ponto(v.pos) * v.peso + matrizes[v.osso[1]].ponto(v.pos) * (1.f - v.peso);

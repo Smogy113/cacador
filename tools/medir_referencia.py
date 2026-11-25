@@ -142,6 +142,19 @@ def raios(q, centro):
     return angs, r
 
 
+def raios_de_varios(pedacos, centro):
+    """Como raios(), mas para pontos soltos (laços abertos ou vários laços): o raio em cada direção
+    é o do ponto mais de fora num setor estreito; setores vazios ficam 0 (interpolados depois)."""
+    p = np.concatenate(pedacos) - centro
+    ang = np.mod(np.arctan2(p[:, 1], p[:, 0]), 2 * math.pi)
+    rad = np.linalg.norm(p, axis=1)
+    angs = np.linspace(0, 2 * math.pi, AMOSTRAS_ANGULO, endpoint=False)
+    setor = np.floor(ang / (2 * math.pi) * AMOSTRAS_ANGULO).astype(int) % AMOSTRAS_ANGULO
+    r = np.zeros(AMOSTRAS_ANGULO)
+    np.maximum.at(r, setor, rad)
+    return angs, r
+
+
 def fourier(angs, r):
     a0 = r.mean()
     a = [2 * np.mean(r * np.cos(k * angs)) for k in range(1, HARMONICOS + 1)]
@@ -164,13 +177,33 @@ def limitar(angs, r, raio_max, meia_largura):
         r[perdidos] = np.interp(angs[perdidos], angs[bons], r[bons], period=periodo)
     r = np.minimum(r, raio_max)
     if meia_largura is not None:
+        # Mínimo suave (k = 1 cm): um corte seco faria quinas, e a série de Fourier responde a quinas
+        # com espinhos.
         s = np.abs(np.sin(angs))
-        r = np.where(s > 1e-3, np.minimum(r, meia_largura / np.maximum(s, 1e-3)), r)
+        teto = meia_largura / np.maximum(s, 1e-3)
+        k = 0.01
+        r = -k * np.logaddexp(-r / k, -teto / k)
     return r
 
 
-def medir_parte(v, tri, inicio, fim, espelhar=False, raio_max=0.30, meia_largura=None):
-    """Anéis de inicio a fim (juntas). espelhar: mede o lado direito como se fosse o esquerdo."""
+def distancia_a_segmento(p, a, b):
+    ab = b - a
+    t = np.clip(((p - a) @ ab) / (ab @ ab), 0.0, 1.0)
+    return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
+
+
+def sem_bracos(laco, bracos, raio):
+    """Tira do laço os pontos que são do braço (perto do eixo de algum braço). Em A-pose, os braços
+    da escultura encostam no tronco: sem isso o tronco engoliria os braços."""
+    longe = np.ones(len(laco), dtype=bool)
+    for a, b in bracos:
+        longe &= distancia_a_segmento(laco, a, b) > raio
+    return laco[longe]
+
+
+def medir_parte(v, tri, inicio, fim, espelhar=False, raio_max=0.30, meia_largura=None, bracos=None, y_meia_largura=-1.0):
+    """Anéis de inicio a fim (juntas). espelhar: mede o lado direito como se fosse o esquerdo.
+    bracos: segmentos dos braços a tirar do corte (tronco)."""
     if espelhar:
         v = v * np.array([-1.0, 1.0, 1.0])
     eixo = fim - inicio
@@ -184,7 +217,17 @@ def medir_parte(v, tri, inicio, fim, espelhar=False, raio_max=0.30, meia_largura
         # As pontas exatas caem na junta, onde o corte pega o vizinho: mede um pouco para dentro.
         tm = min(max(t, 0.02), 0.98)
         ponto = inicio + eixo * comprimento * tm
-        q = contorno_em_volta(fatia(v, tri, ponto, eixo), ponto, frente, lado)
+        lacos = fatia(v, tri, ponto, eixo)
+        if bracos is not None:
+            # 9 cm do eixo do braço: o deltoide e a ligação com o grande dorsal da escultura musculosa.
+            lacos = [l for l in (sem_bracos(laco, bracos, 0.09) for laco in lacos) if len(l) >= 12]
+        q = contorno_em_volta(lacos, ponto, frente, lado)
+        if q is None and bracos is not None:
+            # sem os braços o laço do tronco fica aberto: usa o pedaço maior perto do eixo
+            perto = [l for l in lacos if np.linalg.norm((l - ponto) @ np.stack([frente, lado], 1), axis=1).min() < raio_max]
+            if perto:
+                l = max(perto, key=len)
+                q = np.stack([(l - ponto) @ frente, (l - ponto) @ lado], axis=1)
         if q is None:
             aneis.append(None)  # junta: o corte não fecha um anel só; usa o vizinho medido (abaixo)
             continue
@@ -192,8 +235,10 @@ def medir_parte(v, tri, inicio, fim, espelhar=False, raio_max=0.30, meia_largura
         # a média do laço inteiro cairia dentro do tronco.
         perto = q[np.linalg.norm(q, axis=1) < raio_max * 1.3]
         centro = perto.mean(axis=0) if len(perto) >= 8 else q.mean(axis=0)
-        angs, r = raios(q, centro)
-        r = limitar(angs, r, raio_max, None if meia_largura is None else meia_largura - centro[1])
+        # Sem os braços o contorno do tronco fica aberto: raio pelo ponto mais de fora de cada setor.
+        angs, r = raios_de_varios([q], centro) if bracos is not None else raios(q, centro)
+        corta = meia_largura is not None and ponto[1] >= y_meia_largura
+        r = limitar(angs, r, raio_max, meia_largura - centro[1] if corta else None)
         a0, a, b, erro = fourier(angs, r)
         aneis.append((t, float(centro[0]), float(centro[1]), a0, a, b))
         erros.append(erro)
@@ -270,11 +315,13 @@ def juntas(v):
 
 # ---------------------------------------------------------------- saída
 
-def escrever(caminho, partes, j):
+def escrever(caminho, partes, j, tronco):
     with open(caminho, "w", encoding="utf-8") as f:
         f.write("// Gerado por tools/medir_referencia.py a partir da escultura de referência. Não editar.\n")
         f.write("// Juntas da escultura (m): " + ", ".join(f"{k}=({v[0]:.3f},{v[1]:.3f},{v[2]:.3f})"
                                                    for k, v in j.items() if k != "virilha") + "\n")
+        y_topo, z_eixo = tronco
+        f.write(f"constexpr ReferenciaDoTronco REFERENCIA_DO_TRONCO{{{y_topo:.4f}f, {z_eixo - float(j['quadril'][2]):.4f}f, {float(j['quadril'][0]):.4f}f, {float(j['quadril'][1]):.4f}f}};\n")
         for nome, (aneis, comprimento, _, _) in partes.items():
             f.write(f"constexpr float COMPRIMENTO_{nome} = {comprimento:.4f}f;\n")
             f.write(f"constexpr AnelMedido ANEIS_{nome}[] = {{\n")
@@ -293,11 +340,12 @@ def main():
     print("juntas:", {k: np.round(x, 3) for k, x in j.items()})
     eixo_y = np.array([0.0, 1.0, 0.0])
     z_tronco = float(np.median(v[np.abs(v[:, 1] - (j["virilha"] + 0.3)) < 0.005][:, 2]))
-    # O tronco começa onde a fatia vira um anel só (abaixo disso são as duas coxas).
+    # O tronco começa onde a fatia vira um anel só (abaixo disso são as duas coxas); o corpo
+    # procedural fecha o fundo da pelve arredondado entre elas.
     y_base = j["virilha"]
+    fr, la = referencial(eixo_y)
     while y_base < j["virilha"] + 0.25:
         p = np.array([0.0, y_base, z_tronco])
-        fr, la = referencial(eixo_y)
         if contorno_em_volta(fatia(v, tri, p, eixo_y), p, fr, la) is not None:
             break
         y_base += 0.01
@@ -305,16 +353,23 @@ def main():
     topo_tronco = np.array([0.0, j["ombro"][1] + 0.04, z_tronco])
     print(f"tronco de y={base_tronco[1]:.3f} a y={topo_tronco[1]:.3f}")
     meia_largura = float(j["ombro"][0])
+    espelho = np.array([-1.0, 1.0, 1.0])
+    bracos = [(j["ombro"], j["cotovelo"]), (j["cotovelo"], j["pulso"]),
+              (j["ombro"] * espelho, j["cotovelo"] * espelho), (j["cotovelo"] * espelho, j["pulso"] * espelho)]
     partes = {
-        "TRONCO": medir_parte(v, tri, base_tronco, topo_tronco, meia_largura=meia_largura),
+        # Acima da axila o deltoide se funde ao tronco: ali o tronco para no ombro (o deltoide é do
+        # tubo do braço). Mais abaixo, só os pontos do braço saem do corte.
+        "TRONCO": medir_parte(v, tri, base_tronco, topo_tronco, bracos=bracos, meia_largura=meia_largura + 0.02,
+                              y_meia_largura=float(j["ombro"][1]) - 0.21),  # um pouco abaixo da axila (~1,26 m)
         "PESCOCO": medir_parte(v, tri, topo_tronco - eixo_y * 0.04, np.array([0.0, Y_EMENDA_PESCOCO, z_tronco]),
                                raio_max=0.12, meia_largura=meia_largura),
     }
     for nome, a, b, rmax in (("BRACO", "ombro", "cotovelo", 0.075), ("ANTEBRACO", "cotovelo", "pulso", 0.065),
-                             ("COXA", "quadril", "joelho", 0.12), ("CANELA", "joelho", "tornozelo", 0.08)):
+                             # a coxa leva a parte de baixo do glúteo (até ~15 cm do eixo)
+                             ("COXA", "quadril", "joelho", 0.16), ("CANELA", "joelho", "tornozelo", 0.08)):
         partes[nome] = media(medir_parte(v, tri, j[a], j[b], raio_max=rmax),
                              medir_parte(v, tri, j[a], j[b], espelhar=True, raio_max=rmax))
-    escrever(argv[1], partes, j)
+    escrever(argv[1], partes, j, (float(topo_tronco[1]), z_tronco))
     print("erro do ajuste (mm): parte  rms  max")
     for nome, (aneis, comprimento, rms, mx) in partes.items():
         print(f"  {nome:10s} {rms * 1000:5.2f} {mx * 1000:6.2f}   ({len(aneis)} anéis, {comprimento:.3f} m)")

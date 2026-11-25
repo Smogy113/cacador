@@ -3,10 +3,10 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/corpo_procedural.h"
 #include "core/loft.h"
 
 namespace {
-#include "core/human_base_data.inc"
 
 float projecao(Vec3f p, Vec3f a, Vec3f b) {
     Vec3f ab = b - a;
@@ -39,8 +39,11 @@ void influencias(Vec3f p, VertPele& v) {
         float t1 = projecao(q, ombro, cotovelo);
         float t2 = projecao(q, cotovelo, pulso);
         float t3 = projecao(q, pulso, dedos);
+        // Atrás do deltoide (o braço tem uns 7,5 cm de raio em volta de z = 2 cm) já é a omoplata,
+        // que fica com o tronco: as costas do corpo do caçador vão bem mais para trás que o braço.
+        const float naFrenteDaOmoplata = smoothstep(-.14f, -.07f, p.z);
         if (transicaoBraco < 1.f || (t1 < .86f && ax < .43f))
-            pesos(braco, PEITO, lerp(transicaoBraco * smoothstep(0.f, .22f, t1), 1.f, pesoDeltoide));
+            pesos(braco, PEITO, naFrenteDaOmoplata * lerp(transicaoBraco * smoothstep(0.f, .22f, t1), 1.f, pesoDeltoide));
         else if (t2 < .82f && ax < .51f)
             pesos(antebraco, braco, smoothstep(.02f, .32f, t2));
         else
@@ -68,14 +71,16 @@ void influencias(Vec3f p, VertPele& v) {
 }  // namespace
 
 MalhaPele corpoHumanoBase(const Proporcoes& pr, const Visual& vis) {
+    // Corpo gerado a partir da escultura de referência, com cabeça, mãos e pés do hm08
+    // (core/corpo_procedural). Montado uma vez: é o mesmo para todo personagem antes da pose.
+    static const MalhaPele cru = corpoProceduralCru(partesMantidasDaBase());
     MalhaPele m;
-    m.v.resize(HUMANO_VERTICES);
-    m.idx.assign(HUMANO_IDX, HUMANO_IDX + HUMANO_INDICES);
+    m.v.resize(cru.v.size());
+    m.idx = cru.idx;
     const float s = pr.altura / 1.8f;
 
-    for (uint32_t i = 0; i < HUMANO_VERTICES; ++i) {
-        Vec3f p{HUMANO_POS[i*3] * .0001f, HUMANO_POS[i*3+1] * .0001f,
-                HUMANO_POS[i*3+2] * .0001f};
+    for (uint32_t i = 0; i < cru.v.size(); ++i) {
+        Vec3f p = cru.v[i].pos;
         float ax0 = std::abs(p.x);
         float limiteBraco = .205f + .55f * std::max(0.f, 1.38f - p.y);
         float mascaraBraco = smoothstep(limiteBraco - .05f, limiteBraco + .05f, ax0);

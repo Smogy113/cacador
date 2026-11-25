@@ -27,14 +27,15 @@ Vec3f deslocamentoDaFita(const PerfilCabelo& perfil, const DeformacaoCabelo& def
 inline constexpr float FOLGA_MINIMA_DO_APOIO = .0015f;
 Vec3f apoiarNoCorpo(Vec3f posado, const VertPele& v, const Mat4* ossos);
 
-// Por último, nenhum ponto entra nas orelhas, no pescoço nem no alto do tronco (ColisoresCabelo:
+// Por último, nenhum ponto entra nas orelhas, no pescoço nem nas omoplatas (ColisoresCabelo:
 // volumes justos), nem fica mais fundo neles do que estava em repouso. `repouso` é o ponto na malha
 // em repouso. Os volumes são inflados por FOLGA_DOS_VOLUMES (a mesma folga da montagem das fitas).
 inline constexpr float FOLGA_DOS_VOLUMES = .003f;
 Vec3f afastarDosVolumesJustos(Vec3f posado, Vec3f repouso, const ColisoresCabelo& colisores, const Mat4* ossos);
 
 // Os volumes justos como a placa de vídeo os recebe (uniform cabeloVolumes, 8 vec4): orelha direita
-// (centro, raios), pescoço (a, b, raios) e tronco (a, b, raios), raios já inflados pela folga.
+// (centro, raios), pescoço (a, b, raios) e omoplata direita (a, b, raios), raios já inflados pela
+// folga; as orelhas e as omoplatas esquerdas são o espelho em x.
 // cabeloVolumes[0].w = 1 quando existem. Mude junto com afastarDosVolumesJustos no shader.
 std::array<float, 32> volumesParaShader(const ColisoresCabelo& colisores);
 

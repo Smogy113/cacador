@@ -59,7 +59,8 @@ Jogo::Jogo(const OpcoesJogo& op) : op_(op), relogio_(op.hora) {
     r.cabeloLongo = false;
     r.chapeuAba = false;
     r.sobretudo = false;
-    modeloJogador_.carregarHeroi(Proporcoes{medidas::ALTURA_CACADOR, 1.07f, 1.f, 1.10f}, r);
+    // O corpo já vem musculoso da escultura (core/corpo_procedural): sem alargar ombros nem massa.
+    modeloJogador_.carregarHeroi(Proporcoes{medidas::ALTURA_CACADOR, 1.f, 1.f, 1.f}, r);
     {   // folha de porta: tabuas, travessas, dobradicas de ferro (dobradica na origem, folha ao longo de +x)
         MeshBuilder m;
         const Rgb tons[4] = {{0.36f, 0.25f, 0.16f}, {0.32f, 0.22f, 0.14f}, {0.39f, 0.27f, 0.17f}, {0.34f, 0.23f, 0.15f}};

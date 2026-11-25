@@ -25,7 +25,9 @@ struct Elipsoide {
 // tests/test_cabelo_corpo.cpp confere isso. A esquerda é o espelho em x.
 inline constexpr Elipsoide ORELHA_DIREITA_BASE{{.077f, 1.679f, .044f}, {.018f, .045f, .029f}};
 
-// Pescoço da base humana no espaço de 1,80 m: cápsula vertical de seção elíptica (6,2 x 4,5 cm),
+// Pescoço no espaço de 1,80 m (medido no hm08; o corpo procedural do caçador mantém o mesmo: os
+// testes de cabelo pioram com um volume maior, que empurra o cabelo para o ombro). Cápsula vertical
+// de seção elíptica (6,2 x 4,5 cm),
 // do alto dos ombros à base do crânio, justa à pele (sem o queixo) e inclinada para trás embaixo,
 // onde a nuca vira trapézio. Presa ao osso PESCOCO.
 // Com as orelhas, fecha os cantos côncavos (orelha + mandíbula, ombro + pescoço) que o plano de
@@ -33,10 +35,13 @@ inline constexpr Elipsoide ORELHA_DIREITA_BASE{{.077f, 1.679f, .044f}, {.018f, .
 inline constexpr Vec3f PESCOCO_BASE_A{0, 1.49f, .002f}, PESCOCO_BASE_B{0, 1.63f, .024f};
 inline constexpr Vec3f PESCOCO_BASE_RAIOS{.062f, .045f, .045f};
 
-// Alto do tronco (ombros, omoplatas e peito) da base humana no espaço de 1,80 m: cápsula deitada em x,
-// justa às costas, onde o cabelo longo assenta. Presa ao osso PEITO.
-inline constexpr Vec3f TRONCO_BASE_A{-.06f, 1.372f, .040f}, TRONCO_BASE_B{.06f, 1.372f, .040f};
-inline constexpr Vec3f TRONCO_BASE_RAIOS{.161f, .157f, .134f};
+// Omoplata direita (+x; a esquerda é o espelho) do corpo do caçador no espaço de 1,80 m: elipsoide
+// justo às costas, onde o cabelo longo assenta, medido no corpo procedural (core/corpo_procedural).
+// Presa ao osso PEITO. São dois volumes, e não uma cápsula de ombro a ombro, por causa do sulco da
+// coluna: a cápsula sobrava para fora da pele ali, e uma fita que repousa dentro de um volume pode
+// ficar tão funda quanto em repouso; ao deslizar para a omoplata, ela entrava na pele.
+inline constexpr Vec3f TRONCO_BASE_A{.08f, 1.41f, -.02f}, TRONCO_BASE_B = TRONCO_BASE_A;
+inline constexpr Vec3f TRONCO_BASE_RAIOS{.16f, .15f, .14f};
 
 class CorpoDoCabelo {
 public:

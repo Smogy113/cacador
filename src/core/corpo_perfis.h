@@ -28,5 +28,15 @@ struct ParteMedida {
 
 enum class Parte { Tronco, Pescoco, Braco, Antebraco, Coxa, Canela };
 
+// Onde o tronco fica na escultura: a altura do topo (o resto desce pelo comprimento) e a
+// profundidade do eixo em relação ao quadril, e a largura e a altura do quadril. O tronco se apoia no quadril, não no pescoço: é
+// ali que ele encontra as pernas.
+struct ReferenciaDoTronco {
+    float yTopo;            // m, na escultura com 1,80 m
+    float zEixoMenosQuadril;
+    float xQuadril, yQuadril;  // m, onde as coxas começam (os anéis da coxa contam dali)
+};
+
 const ParteMedida& parteMedida(Parte p);
+const ReferenciaDoTronco& referenciaDoTronco();
 float raioNoAnel(const AnelMedido& a, float theta);

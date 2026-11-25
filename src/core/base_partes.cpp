@@ -27,7 +27,9 @@ bool mantido(Vec3f p) {
     return naMao(p, 0) || naMao(p, 1);
 }
 
-// Laços de borda: arestas que só um triângulo mantido usa, seguidas na ordem dos triângulos.
+}  // namespace
+
+// Laços de borda: arestas que só um triângulo usa, seguidas na ordem dos triângulos.
 std::vector<std::vector<uint32_t>> lacosDeBorda(const std::vector<uint32_t>& idx) {
     std::map<std::pair<uint32_t, uint32_t>, int> uso;
     for (size_t i = 0; i + 2 < idx.size(); i += 3)
@@ -69,7 +71,6 @@ Borda bordaDe(const std::vector<uint32_t>& laco, const std::vector<Vec3f>& pos, 
     if (area < 0.f) std::reverse(b.anel.begin(), b.anel.end());
     return b;
 }
-}  // namespace
 
 const uint32_t N_VERTICES_HM08 = HUMANO_VERTICES;
 

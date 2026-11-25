@@ -48,6 +48,7 @@ Vec3f noEspacoDaCabeca(const Mat4& m, Vec3f v) {
 Vec3f paraRepouso(const Mat4& osso, Vec3f p) { return noEspacoDaCabeca(osso, p - osso.ponto({0, 0, 0})); }
 
 Vec3f dividir(Vec3f a, Vec3f b) { return {a.x / b.x, a.y / b.y, a.z / b.z}; }
+Vec3f espelhoEmX(Vec3f p) { return {-p.x, p.y, p.z}; }
 
 // Volume justo preso a um osso (orelha na cabeça, pescoço no pescoço), testado no espaço de repouso,
 // onde ele é fixo. Regra das cápsulas: o ponto não fica mais fundo que no repouso, nem dentro do volume.
@@ -75,20 +76,22 @@ struct VolumeNaPose {
     }
 };
 
-// Orelhas, pescoço e alto do tronco numa pose (só valem quando ColisoresCabelo::temVolumesJustos()).
-std::array<VolumeNaPose, 4> volumesJustos(const ColisoresCabelo& c, const Mat4& cabeca, const Mat4& pescoco, const Mat4& peito) {
+// Orelhas, pescoço e omoplatas numa pose (só valem quando ColisoresCabelo::temVolumesJustos()). As
+// orelhas e as omoplatas vêm do lado direito (+x) e o esquerdo é o espelho.
+std::array<VolumeNaPose, 5> volumesJustos(const ColisoresCabelo& c, const Mat4& cabeca, const Mat4& pescoco, const Mat4& peito) {
     const Vec3f folga{FOLGA_DOS_VOLUMES, FOLGA_DOS_VOLUMES, FOLGA_DOS_VOLUMES};
-    const Vec3f orelhaE{-c.orelha.x, c.orelha.y, c.orelha.z};
+    const Vec3f orelhaE = espelhoEmX(c.orelha);
     return {{{&cabeca, c.orelha, c.orelha, c.raiosOrelha + folga},
              {&cabeca, orelhaE, orelhaE, c.raiosOrelha + folga},
              {&pescoco, c.pescocoA, c.pescocoB, c.raiosPescocoJusto + folga},
-             {&peito, c.troncoA, c.troncoB, c.raiosTronco + folga}}};
+             {&peito, c.troncoA, c.troncoB, c.raiosTronco + folga},
+             {&peito, espelhoEmX(c.troncoA), espelhoEmX(c.troncoB), c.raiosTronco + folga}}};
 }
 
 // Tudo em que os nós esbarram numa pose: crânio, pescoço e ombros (cápsulas) e os volumes justos.
 struct CorpoNaPose {
     std::array<Capsula, 3> capsulas;
-    std::array<VolumeNaPose, 4> volumes;
+    std::array<VolumeNaPose, 5> volumes;
     const Mat4* cabeca;
     bool temVolumes;
 

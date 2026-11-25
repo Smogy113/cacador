@@ -19,6 +19,8 @@ const ParteMedida& parteMedida(Parte p) {
     return partes[int(p)];
 }
 
+const ReferenciaDoTronco& referenciaDoTronco() { return REFERENCIA_DO_TRONCO; }
+
 float raioNoAnel(const AnelMedido& a, float theta) {
     float r = a.a0;
     for (int k = 1; k <= HARMONICOS; ++k) r += a.a[k - 1] * std::cos(k * theta) + a.b[k - 1] * std::sin(k * theta);
