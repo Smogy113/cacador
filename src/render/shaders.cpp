@@ -1628,6 +1628,156 @@ void main() {
 }
 )";
 
+// Chão do Médio e do Alto (SOLO_DETALHADO): grama, terra e rocha desenhadas uma vez ao abrir o jogo,
+// em ladrilhos que repetem (o shader do chão os estica por 3,8 m, 4,6 m e 5,2 m).
+// saida par (0, 2, 4): cor em RGB, equilibrada em torno de 0,45, e altura 0..1 no alfa.
+// saida ímpar (1, 3, 5): normal no padrão OpenGL, tirada da altura da textura de cor (texture0).
+const char* FS_ASSAR_SOLO = R"(
+uniform float saida;
+uniform float tamTex;
+uniform sampler2D texture0;
+float hashA(vec2 p) {
+    p += vec2(271.3, 517.9);
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+vec2 hash2(vec2 p) { return vec2(hashA(p), hashA(p + vec2(37.1, 91.7))); }
+// ruído periódico no ladrilho (uv em 0..1): fr células inteiras por volta
+float vt(vec2 uv, float fr, vec2 desl) {
+    vec2 p = uv * fr + desl;
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    vec2 i0 = mod(i, fr), i1 = mod(i + 1.0, fr);
+    return mix(mix(hashA(i0), hashA(vec2(i1.x, i0.y)), f.x), mix(hashA(vec2(i0.x, i1.y)), hashA(i1), f.x), f.y);
+}
+float fbm(vec2 uv, float fr, vec2 desl) {
+    return (vt(uv, fr, desl) * 0.5 + vt(uv, fr * 2.0, desl * 1.7) * 0.25 + vt(uv, fr * 4.0, desl * 2.3) * 0.125) / 0.875;
+}
+// Folhas e lâminas espalhadas numa grade de N células: elipses giradas (afinando na ponta quando
+// `ponta` > 0). Fica a mais alta em cada ponto; `cor` recebe a cor dela.
+void folhas(vec2 uv, float N, float semente, float comp, float aspecto, float ponta, float prob, float base,
+            vec3 corA, vec3 corB, vec3 corC, inout float h, inout vec3 cor) {
+    vec2 p = uv * N, c = floor(p), f = fract(p);
+    for (float j = -1.0; j <= 1.0; j += 1.0)
+        for (float i = -1.0; i <= 1.0; i += 1.0) {
+            vec2 cm = mod(c + vec2(i, j), N) + semente;
+            vec2 r = hash2(cm);
+            if (hashA(cm + 11.0) > prob) continue;
+            vec2 d = f - vec2(i, j) - (0.15 + 0.7 * hash2(cm + 7.0));
+            if (dot(d, d) > comp * comp * 1.8) continue;
+            vec2 dir = normalize(hash2(cm + 19.0) - 0.5 + 1e-3);
+            float L = comp * (0.65 + 0.7 * r.y);
+            float a = dot(d, dir) / L, b = dot(d, vec2(-dir.y, dir.x)) / (L / aspecto);
+            b /= max(1.0 - ponta * (a * 0.5 + 0.5), 0.08);  // a lâmina afina até a ponta
+            float e = a * a + b * b;
+            if (e >= 1.0) continue;
+            float hh = base + 0.25 * hashA(cm + 3.0) + 0.22 * sqrt(1.0 - e) + 0.05 * a;
+            if (hh <= h) continue;
+            h = hh;
+            float t = hashA(cm + 5.0);
+            vec3 k = t < 0.5 ? mix(corA, corB, t * 2.0) : mix(corB, corC, t * 2.0 - 1.0);
+            // nervura clara no meio e borda escura: a folha não parece um borrão chapado
+            cor = k * (0.86 + 0.2 * exp(-b * b * 9.0)) * (0.9 + 0.1 * a);
+        }
+}
+// Pedras numa grade de N células: contorno irregular, cúpula de altura `alto` (fração do ladrilho de
+// altura). `borda` guarda o quanto o ponto está na fresta entre pedra e chão (para escurecer).
+void pedras(vec2 uv, float N, float semente, float raio, float prob, float alto, float base,
+            vec3 corA, vec3 corB, inout float h, inout vec3 cor, inout float fresta) {
+    vec2 p = uv * N, c = floor(p), f = fract(p);
+    float borda = 0.24 * (vt(uv, N * 3.0, vec2(semente)) - 0.5);  // contorno lascado, igual para a camada toda
+    for (float j = -1.0; j <= 1.0; j += 1.0)
+        for (float i = -1.0; i <= 1.0; i += 1.0) {
+            vec2 cm = mod(c + vec2(i, j), N) + semente;
+            if (hashA(cm + 13.0) > prob) continue;
+            vec2 r = hash2(cm);
+            vec2 d = f - vec2(i, j) - (0.05 + 0.9 * hash2(cm + 7.0));
+            float rr = raio * (0.55 + 0.6 * r.x);
+            if (dot(d, d) > rr * rr * 2.2) continue;
+            vec2 dir = normalize(hash2(cm + 19.0) - 0.5 + 1e-3);  // pedras alongadas e giradas
+            d = vec2(dot(d, dir), dot(d, vec2(-dir.y, dir.x))) * vec2(0.75 + 0.5 * hashA(cm + 21.0), 1.0) / rr;
+            // contorno de octógono irregular: arestas retas de pedra quebrada, não bolinhas
+            vec2 q = abs(d);
+            float poligono = max(max(q.x, q.y), (q.x + q.y) * (0.68 + 0.12 * r.y));
+            float dd = mix(length(d), poligono, 0.9) + borda;
+            fresta = max(fresta, smoothstep(1.35, 1.0, dd) * (1.0 - smoothstep(0.9, 1.0, dd)));
+            if (dd >= 1.0) continue;
+            // topo achatado com uma faceta inclinada (cada pedra pega a luz de um lado)
+            vec2 incl = hash2(cm + 29.0) - 0.5;
+            float hh = base + alto * (0.6 + 0.4 * r.y) * (min(1.0, 1.6 * sqrt(1.0 - dd * dd)) * 0.8 + 0.25 * dot(d, incl));
+            if (hh <= h) continue;
+            h = hh;
+            float t = hashA(cm + 5.0);
+            cor = mix(corA, corB, t) * (0.8 + 0.3 * smoothstep(1.0, 0.4, dd)) * (1.0 + 0.6 * borda);
+        }
+}
+vec4 grama(vec2 uv) {
+    // A cor média fica quase neutra: o terreno já pinta o verde, aqui só entra o desenho das folhas.
+    float umido = fbm(uv, 3.0, vec2(1.0, 2.0)), seco = smoothstep(0.45, 0.8, fbm(uv, 5.0, vec2(9.0, 4.0)));
+    vec3 cor = vec3(0.24, 0.22, 0.2) * (0.8 + 0.4 * vt(uv, 220.0, vec2(0.0)));  // terra entre as folhas
+    float h = 0.0;
+    vec3 verde = mix(vec3(0.4, 0.47, 0.34), vec3(0.44, 0.47, 0.36), umido);
+    vec3 palha = vec3(0.56, 0.52, 0.42), roxo = vec3(0.5, 0.4, 0.44), amarelo = vec3(0.52, 0.52, 0.38);
+    // folhas caídas embaixo, lâminas de capim por cima (camadas mais altas)
+    folhas(uv, 60.0, 3.0, 0.7, 2.3, 0.25, 0.85, 0.0, roxo, palha * 0.9, roxo * 0.85, h, cor);
+    folhas(uv, 120.0, 17.0, 1.1, 6.0, 0.85, 0.85, 0.15, verde, amarelo, mix(roxo, palha, seco), h, cor);
+    folhas(uv, 150.0, 41.0, 1.2, 8.0, 0.9, 0.55 + 0.3 * seco, 0.3, verde * 1.05, mix(verde, palha, 0.5 * seco), palha, h, cor);
+    cor *= mix(0.7, 1.08, smoothstep(0.0, 0.75, h));  // o fundo das touceiras fica na sombra
+    return vec4(cor, h);
+}
+vec4 terra(vec2 uv) {
+    // Terra batida escura com muito cascalho claro (azulado) e algumas folhas secas pequenas.
+    float solo = fbm(uv, 6.0, vec2(3.0, 1.0)), grao = vt(uv, 300.0, vec2(5.0));
+    vec3 cor = mix(vec3(0.2, 0.16, 0.12), vec3(0.34, 0.28, 0.21), solo) * (0.8 + 0.35 * grao);
+    float h = 0.08 * solo + 0.04 * grao, fresta = 0.0;
+    float cheio = smoothstep(0.35, 0.75, fbm(uv, 5.0, vec2(8.0, 2.0)));  // cascalho mais junto em manchas
+    pedras(uv, 50.0, 5.0, 0.4, 0.3, 0.45, 0.08, vec3(0.44, 0.41, 0.37), vec3(0.6, 0.58, 0.55), h, cor, fresta);
+    pedras(uv, 80.0, 19.0, 0.42, 0.12 + 0.6 * cheio, 0.32, 0.06, vec3(0.66, 0.68, 0.7), vec3(0.92, 0.93, 0.95), h, cor, fresta);
+    pedras(uv, 150.0, 29.0, 0.4, 0.15 + 0.6 * cheio, 0.2, 0.05, vec3(0.6, 0.6, 0.6), vec3(0.86, 0.87, 0.88), h, cor, fresta);
+    vec3 folha = cor;
+    float hf = h;
+    folhas(uv, 46.0, 61.0, 0.42, 1.8, 0.3, 0.18, 0.42, vec3(0.55, 0.4, 0.3), vec3(0.66, 0.54, 0.38), vec3(0.48, 0.34, 0.26), hf, folha);
+    cor = hf > h ? folha : cor;
+    h = max(h, hf);
+    cor *= 1.0 - 0.45 * fresta;
+    return vec4(cor, h);
+}
+vec4 rocha(vec2 uv) {
+    // Cascalho cinza de vários tamanhos, com manchas de poeira clara e um pouco de musgo nas frestas.
+    float poeira = 0.6 * smoothstep(0.5, 0.8, fbm(uv, 4.0, vec2(7.0, 3.0))), musgo = smoothstep(0.66, 0.82, fbm(uv, 6.0, vec2(2.0, 8.0)));
+    vec3 cor = mix(vec3(0.3, 0.29, 0.28), vec3(0.46, 0.43, 0.37), poeira) * (0.82 + 0.3 * vt(uv, 320.0, vec2(3.0)));
+    float h = 0.05 * fbm(uv, 12.0, vec2(4.0)), fresta = 0.0;
+    pedras(uv, 36.0, 7.0, 0.4, 0.3, 0.75, 0.05, vec3(0.42, 0.41, 0.4), vec3(0.66, 0.65, 0.63), h, cor, fresta);
+    pedras(uv, 80.0, 13.0, 0.42, 0.65 - 0.4 * poeira, 0.45, 0.04, vec3(0.3, 0.3, 0.31), vec3(0.56, 0.55, 0.54), h, cor, fresta);
+    pedras(uv, 130.0, 23.0, 0.42, 0.7 - 0.45 * poeira, 0.3, 0.04, vec3(0.26, 0.26, 0.27), vec3(0.5, 0.5, 0.51), h, cor, fresta);
+    pedras(uv, 230.0, 31.0, 0.4, 0.85 - 0.5 * poeira, 0.2, 0.03, vec3(0.3, 0.3, 0.31), vec3(0.62, 0.62, 0.63), h, cor, fresta);
+    cor *= 1.0 - 0.4 * fresta;
+    cor = mix(cor, vec3(0.42, 0.45, 0.33) * (0.8 + 0.4 * vt(uv, 180.0, vec2(1.0))), 0.7 * musgo * smoothstep(0.3, 0.05, h));
+    return vec4(cor, h);
+}
+void main() {
+    vec2 uv = gl_FragCoord.xy / tamTex;
+    float material = floor(saida * 0.5 + 0.01);
+    if (mod(saida, 2.0) < 0.5) {
+        vec4 r = material < 0.5 ? grama(uv) : (material < 1.5 ? terra(uv) : rocha(uv));
+        // médias calibradas para ~0,42: o chão divide a cor por 0,45 e não pode escurecer nem tingir o terreno
+        r.rgb *= material < 0.5 ? vec3(1.399, 1.472, 1.69) : (material < 1.5 ? vec3(1.282, 1.405, 1.519) : vec3(1.486, 1.517, 1.536));
+        FRAG = vec4(clamp(r.rgb, 0.0, 1.0), clamp(r.a, 0.0, 1.0));
+        return;
+    }
+    // Altura no alfa: 1,0 = 2,5 cm (grama e terra) ou 7 cm (rocha); o ladrilho tem 3,8, 4,6 e 5,2 m.
+    float px = 1.0 / tamTex;
+    float metros = material < 0.5 ? 3.8 : (material < 1.5 ? 4.6 : 5.2);
+    float escala = (material < 1.5 ? 0.025 : 0.07) / (2.0 * px * metros);
+    float hx = TEX(texture0, uv + vec2(px, 0.0)).a - TEX(texture0, uv - vec2(px, 0.0)).a;
+    float hy = TEX(texture0, uv + vec2(0.0, px)).a - TEX(texture0, uv - vec2(0.0, px)).a;
+    // o chão soma t * r.x + b * r.y com t = +x e b = -z: r.x = -dh/dx e r.y = +dh/dz
+    vec3 n = normalize(vec3(-hx * escala, hy * escala, 1.0));
+    FRAG = vec4(n * 0.5 + 0.5, 1.0);
+}
+)";
+
 // ---------- luz das paredes guardada por face: desenhada no atlas, algumas faces por quadro ----------
 const char* FS_LUZ_PAREDE = R"(
 uniform vec3 dirSol;
