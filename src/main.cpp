@@ -93,6 +93,7 @@ static Opcoes g_op;
 static Jogo* g_jogo = nullptr;
 static MenuInicial g_menu;
 static TelaCarregamento g_tela;
+static double g_menuDesde = -1;  // quando o menu apareceu depois da tela inicial (véu que esmaece)
 static bool g_carregando = false, g_sair = false;
 static int g_frame = 0;
 
@@ -162,6 +163,11 @@ static void quadroAplicacao() {
     }
     BeginDrawing();
     g_menu.desenhar(config, g_carregando);
+    if (g_menuDesde >= 0) {  // a tela de carregamento inicial se desfaz no menu
+        const float veu = carregamento::veuDoMenu(float(GetTime() - g_menuDesde));
+        if (veu > 0.f) DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(Color{16, 12, 14, 255}, veu));
+        else g_menuDesde = -1;
+    }
     EndDrawing();
     g_frame++;
 }
@@ -291,6 +297,7 @@ int main(int argc, char** argv) {
         g_tela.abrir(false);
         g_tela.quadro(0.f, "Preparando o oeste");
         paisagem(GetScreenWidth(), GetScreenHeight());
+        g_menuDesde = GetTime();
     }
     if (g_op.benchmark) {
         rodarBenchmark();

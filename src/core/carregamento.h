@@ -12,4 +12,9 @@ float fracaoAntes(Etapa e);      // fração já concluída quando a etapa come�
 float fracaoDepois(Etapa e);     // fração concluída quando a etapa termina
 const char* dica(uint32_t semente);  // uma dica de jogo para o rodapé
 
+// Véu escuro sobre o menu logo depois da tela de carregamento inicial: 1 ao abrir, some em
+// ESMAECER_MENU segundos (curva suave).
+constexpr float ESMAECER_MENU = 0.35f;
+float veuDoMenu(float segundosDesdeAbrir);
+
 }  // namespace carregamento

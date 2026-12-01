@@ -42,4 +42,9 @@ const char* dica(uint32_t semente) {
     return DICAS[(semente * 2654435761u >> 7) % n];
 }
 
+float veuDoMenu(float t) {
+    const float u = t <= 0.f ? 0.f : (t >= ESMAECER_MENU ? 1.f : t / ESMAECER_MENU);
+    return 1.f - u * u * (3.f - 2.f * u);
+}
+
 }  // namespace carregamento

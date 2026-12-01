@@ -33,3 +33,16 @@ TEST_CASE("carregamento: nomes e dicas") {
     }
     CHECK(dicas.size() >= 2);
 }
+
+TEST_CASE("carregamento: veu que esmaece da tela inicial para o menu") {
+    CHECK(carregamento::veuDoMenu(0.f) == doctest::Approx(1.f));
+    CHECK(carregamento::veuDoMenu(-1.f) == doctest::Approx(1.f));
+    CHECK(carregamento::veuDoMenu(carregamento::ESMAECER_MENU) == doctest::Approx(0.f));
+    CHECK(carregamento::veuDoMenu(5.f) == doctest::Approx(0.f));
+    float antes = 2.f;
+    for (float t = 0.f; t <= carregamento::ESMAECER_MENU; t += 0.01f) {
+        const float v = carregamento::veuDoMenu(t);
+        CHECK(v <= antes);
+        antes = v;
+    }
+}
