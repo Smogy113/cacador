@@ -1,7 +1,7 @@
 #include "game/sons.h"
 #include "core/math.h"
+#include <algorithm>
 #include <cmath>
-#include <cstdio>
 
 namespace {
 constexpr float VOLUME_MINIMO = 0.003f;
@@ -12,12 +12,18 @@ float Sons::aleatorio() {
     return float(semente_ >> 8) / 16777216.f;
 }
 
-void Sons::carregarBanco(Banco& banco, const char* nome, int quantas) {
-    banco.amostras.reserve(quantas);
-    for (int i = 1; i <= quantas; ++i) {
-        char caminho[96];
-        std::snprintf(caminho, sizeof caminho, DATA_DIR "/sons/%s_%02d.ogg", nome, i);
-        Sound amostra = LoadSound(caminho);
+void Sons::carregarBanco(Banco& banco, const std::vector<sintese::Amostras>& variantes) {
+    banco.amostras.reserve(variantes.size());
+    for (const sintese::Amostras& a : variantes) {
+        std::vector<short> pcm(a.dados.size());
+        for (size_t i = 0; i < pcm.size(); ++i) pcm[i] = short(std::clamp(a.dados[i], -1.f, 1.f) * 32767.f);
+        Wave onda{};
+        onda.frameCount = unsigned(pcm.size() / a.canais);
+        onda.sampleRate = unsigned(a.taxa);
+        onda.sampleSize = 16;
+        onda.channels = unsigned(a.canais);
+        onda.data = pcm.data();
+        Sound amostra = LoadSoundFromWave(onda);  // copia os dados
         if (IsSoundValid(amostra)) banco.amostras.push_back(amostra);
     }
     if (!banco.amostras.empty()) banco.ultima = banco.amostras.size() - 1;
@@ -28,12 +34,10 @@ void Sons::descarregarBanco(Banco& banco) {
     banco = {};
 }
 
-Sons::Faixa Sons::carregarFaixa(const char* nome) {
-    char caminho[96];
-    std::snprintf(caminho, sizeof caminho, DATA_DIR "/sons/%s.ogg", nome);
-    Music musica = LoadMusicStream(caminho);
-    musica.looping = true;
-    return {musica};
+void Sons::carregarFaixa(Faixa& faixa, const sintese::Amostras& laco) {
+    faixa.wav = sintese::paraWav(laco);
+    faixa.musica = LoadMusicStreamFromMemory(".wav", faixa.wav.data(), int(faixa.wav.size()));
+    faixa.musica.looping = true;
 }
 
 void Sons::atualizarFaixa(Faixa& faixa, float alvo, float transicao) {
@@ -58,27 +62,37 @@ void Sons::descarregarFaixa(Faixa& faixa) {
     faixa = {};
 }
 
+namespace {
+// Variantes de cada som: a semente muda o timbre, o ritmo e os grãos; o jogo sorteia entre elas.
+template <class F>
+std::vector<sintese::Amostras> variantes(int quantas, uint32_t base, F gerar) {
+    std::vector<sintese::Amostras> v;
+    for (int i = 0; i < quantas; ++i) v.push_back(gerar(base + uint32_t(i) * 977u));
+    return v;
+}
+}  // namespace
+
 void Sons::carregar() {
     if (ok_ || !IsAudioDeviceReady()) return;
     ok_ = true;
-    carregarBanco(tiros_[size_t(AcusticaTiro::Externa)], "tiro_campo", 4);
-    carregarBanco(tiros_[size_t(AcusticaTiro::Interior)], "tiro_sala", 4);
-    carregarBanco(tiros_[size_t(AcusticaTiro::Distante)], "tiro_longe", 3);
-    carregarBanco(tiros_[size_t(AcusticaTiro::Obstruida)], "tiro_abafado", 3);
-    carregarBanco(passos_[size_t(PisoSonoro::Terra)], "passo_terra", 4);
-    carregarBanco(passos_[size_t(PisoSonoro::Capim)], "passo_capim", 4);
-    carregarBanco(passos_[size_t(PisoSonoro::Pedra)], "passo_pedra", 4);
-    carregarBanco(passos_[size_t(PisoSonoro::Madeira)], "passo_madeira", 4);
-    carregarBanco(passos_[size_t(PisoSonoro::Agua)], "passo_agua", 4);
-    carregarBanco(cascoMacio_, "casco_terra", 5);
-    carregarBanco(cascoDuro_, "casco_firme", 4);
-    carregarBanco(cascoAgua_, "casco_agua", 4);
-    carregarBanco(recargas_, "recarga", 2);
-    carregarBanco(rangidos_, "porta_movimento", 3);
-    carregarBanco(batentes_, "porta_batente", 3);
-    carregarBanco(passaros_, "ave", 5);
-    vento_ = carregarFaixa("vento");
-    insetos_ = carregarFaixa("insetos");
+    const int tirosPorAcustica[] = {4, 4, 3, 3};
+    for (int k = 0; k < int(AcusticaTiro::Total); ++k)
+        carregarBanco(tiros_[size_t(k)], variantes(tirosPorAcustica[k], 11u + uint32_t(k), [k](uint32_t s) {
+                          return sintese::tiro(s, sintese::Acustica(k));
+                      }));
+    for (int k = 0; k < int(PisoSonoro::Total); ++k)
+        carregarBanco(passos_[size_t(k)], variantes(4, 53u + uint32_t(k) * 31u, [k](uint32_t s) {
+                          return sintese::passo(s, sintese::Piso(k));
+                      }));
+    carregarBanco(cascoMacio_, variantes(5, 91u, [](uint32_t s) { return sintese::casco(s, sintese::Piso::Terra); }));
+    carregarBanco(cascoDuro_, variantes(4, 191u, [](uint32_t s) { return sintese::casco(s, sintese::Piso::Pedra); }));
+    carregarBanco(cascoAgua_, variantes(4, 291u, [](uint32_t s) { return sintese::casco(s, sintese::Piso::Agua); }));
+    carregarBanco(recargas_, variantes(2, 5u, sintese::recarga));
+    carregarBanco(rangidos_, variantes(3, 4242u, sintese::portaRangido));
+    carregarBanco(batentes_, variantes(3, 777u, sintese::portaBatente));
+    carregarBanco(passaros_, variantes(5, 3u, sintese::ave));
+    carregarFaixa(vento_, sintese::ventoLaco());
+    carregarFaixa(insetos_, sintese::insetosLaco());
     atePassaro_ = 2.5f;
 }
 
