@@ -12,19 +12,26 @@
 #include "core/bussola.h"
 
 Jogo::Jogo(const OpcoesJogo& op) : op_(op), relogio_(op.hora) {
+    auto etapa = [&](carregamento::Etapa e) {
+        if (op.aoCarregar) op.aoCarregar(e);
+    };
+    etapa(carregamento::Etapa::Terreno);
     mapa_ = carregarMapa(op.arquivoMapa);
     terreno_ = std::make_unique<Terreno>(mapa_, 1337);
     terrenoR_ = std::make_unique<TerrenoRender>(*terreno_);
 #if !defined(PLATFORM_WEB)
     terrenoR_->definirMalhaFina(op.nivel == Nivel::Alto);
 #endif
+    etapa(carregamento::Etapa::Cenario);
     cenario_.construir(mapa_, *terreno_, col_, 1337);
+    etapa(carregamento::Etapa::Luz);
     luz_.carregar(op.nivel);
     luz_.dbg.semCabecaRaio = op.semCabecaRaio;
     luz_.dbg.semLuzPersonagem = op.semLuzPersonagem;
     luz_.dbg.semFoco = op.semFoco;
     luz_.dbg.semParedes = op.semParedes;
     estilo::carregar();
+    etapa(carregamento::Etapa::Mundo);
     grama_.iniciar(*terreno_, col_, cenario_.interiores(), cenario_.regioesCapim());
     nav_ = std::make_unique<Navegador>(*terreno_, &mapa_);
     mapaTela_.carregar(*terreno_, mapa_, cenario_.estruturasMapa);
@@ -59,6 +66,7 @@ Jogo::Jogo(const OpcoesJogo& op) : op_(op), relogio_(op.hora) {
     r.cabeloLongo = false;
     r.chapeuAba = false;
     r.sobretudo = false;
+    etapa(carregamento::Etapa::Personagens);
     modeloJogador_.carregarHeroi(Proporcoes{medidas::ALTURA_CACADOR, 1.07f, 1.f, 1.10f}, r);
     {   // folha de porta: tabuas, travessas, dobradicas de ferro (dobradica na origem, folha ao longo de +x)
         MeshBuilder m;
@@ -130,6 +138,7 @@ Jogo::Jogo(const OpcoesJogo& op) : op_(op), relogio_(op.hora) {
         cavalos_[0].montado = true;
         montadoEm_ = 0;
     }
+    etapa(carregamento::Etapa::Sons);
     iniciarCombate();
     iniciarCircuitos();
     sons_.carregar();

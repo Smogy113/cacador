@@ -2,9 +2,16 @@
 #include "render/shaders.h"
 #include "rlgl.h"
 
-RenderTexture2D pintarPaisagem(int largura, int altura) {
+namespace {
+RenderTexture2D g_paisagem{};
+bool g_semShader = false;
+
+RenderTexture2D pintar(int largura, int altura) {
     Shader sh = carregarShaderPos(FS_PAISAGEM_MENU);
-    if (sh.id == 0 || sh.id == rlGetShaderIdDefault()) return {};
+    if (sh.id == 0 || sh.id == rlGetShaderIdDefault()) {
+        g_semShader = true;
+        return {};
+    }
     RenderTexture2D rt = LoadRenderTexture(largura, altura);
     if (rt.id) {
         const float resolucao[2] = {float(largura), float(altura)};
@@ -18,4 +25,17 @@ RenderTexture2D pintarPaisagem(int largura, int altura) {
     }
     UnloadShader(sh);
     return rt;
+}
+}  // namespace
+
+Texture2D paisagem(int largura, int altura) {
+    if (g_semShader || largura <= 0 || altura <= 0) return {};
+    if (g_paisagem.id && (g_paisagem.texture.width != largura || g_paisagem.texture.height != altura)) liberarPaisagem();
+    if (!g_paisagem.id) g_paisagem = pintar(largura, altura);
+    return g_paisagem.texture;
+}
+
+void liberarPaisagem() {
+    if (g_paisagem.id) UnloadRenderTexture(g_paisagem);
+    g_paisagem = {};
 }

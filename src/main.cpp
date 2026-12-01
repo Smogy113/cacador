@@ -9,6 +9,8 @@ extern "C" __declspec(dllimport) int __stdcall MessageBoxA(void* janela, const c
 #include <vector>
 #include "game/jogo.h"
 #include "game/menu_inicial.h"
+#include "game/paisagem.h"
+#include "game/tela_carregamento.h"
 #include "raylib.h"
 #include "render/estilo.h"
 #if defined(PLATFORM_WEB)
@@ -27,6 +29,7 @@ struct Opcoes {
     int congelarNoQuadro = 0;  // > 0: a lógica para nesse quadro e a tela continua (capturas no navegador)
     int larguraJanela = 1280, alturaJanela = 720;  // --resolucao L A (prints na resolução de quem joga)
     std::string telaMenu;  // --menu [principal|personagem|configuracoes]: print do menu inicial
+    float fracaoCarregamento = -1;  // --carregamento F: print da tela de carregamento nessa fração (0..1)
     OpcoesJogo jogo;
 };
 
@@ -37,6 +40,7 @@ static Opcoes lerArgs(int argc, char** argv) {
         auto prox = [&]() -> const char* { return (i + 1 < argc) ? argv[++i] : "0"; };
         if (a == "--screenshot") { o.screenshot = prox(); o.jogo.congelarHora = true; o.jogo.semEntrada = true; }
         else if (a == "--frames") o.frames = std::max(1, std::atoi(prox()));
+        else if (a == "--carregamento") o.fracaoCarregamento = std::clamp((float)std::atof(prox()), 0.f, 1.f);
         else if (a == "--menu") o.telaMenu = (i + 1 < argc && argv[i + 1][0] != '-') ? argv[++i] : "principal";
         else if (a == "--resolucao") {
             o.larguraJanela = std::max(320, std::atoi(prox()));
@@ -88,6 +92,7 @@ static Opcoes lerArgs(int argc, char** argv) {
 static Opcoes g_op;
 static Jogo* g_jogo = nullptr;
 static MenuInicial g_menu;
+static TelaCarregamento g_tela;
 static bool g_carregando = false, g_sair = false;
 static int g_frame = 0;
 
@@ -105,9 +110,27 @@ static void quadro() {
     g_frame++;
 }
 
+// Prints e benchmark não desenham a tela de carregamento (as capturas e a contagem de quadros não mudam).
+static bool interativo() { return g_op.screenshot.empty() && !g_op.benchmark; }
+
+// Nome da etapa em que o carregamento está quando chega a esta fração.
+static const char* legendaDe(float fracao) {
+    carregamento::Etapa atual = carregamento::Etapa::Terreno;
+    for (int k = 0; k < int(carregamento::Etapa::Total); ++k)
+        if (carregamento::fracaoAntes(carregamento::Etapa(k)) <= fracao) atual = carregamento::Etapa(k);
+    return carregamento::nome(atual);
+}
+
 static void iniciarJogo() {
     double t0 = GetTime();
+    if (interativo()) {
+        estilo::carregar();
+        g_tela.abrir();
+        g_op.jogo.aoCarregar = [](carregamento::Etapa e) { g_tela.etapa(e); };
+    }
     g_jogo = new Jogo(g_op.jogo);
+    g_op.jogo.aoCarregar = nullptr;
+    liberarPaisagem();  // a partida não usa mais o fundo do menu
     std::printf("carregamento=%.2fs\n", GetTime() - t0);
 }
 
@@ -133,7 +156,10 @@ static void quadroAplicacao() {
         g_sair = true;
         return;
     }
-    if (acao == MenuInicial::Acao::Jogar) g_carregando = true;
+    if (acao == MenuInicial::Acao::Jogar) {
+        g_carregando = true;  // o próximo quadro já é a tela de carregamento
+        return;
+    }
     BeginDrawing();
     g_menu.desenhar(config, g_carregando);
     EndDrawing();
@@ -236,17 +262,35 @@ int main(int argc, char** argv) {
     }
     // O backend de audio, inclusive WebAudio, e inicializado antes do loop.
     if (g_op.screenshot.empty() && !g_op.benchmark) InitAudioDevice();
+    if (g_op.fracaoCarregamento >= 0) {  // print da tela de carregamento e sai
+        estilo::carregar();
+        g_tela.abrir();
+        for (int i = 0; i < 2; ++i) g_tela.quadro(g_op.fracaoCarregamento, legendaDe(g_op.fracaoCarregamento));
+        Image img = LoadImageFromScreen();
+        ExportImage(img, g_op.screenshot.empty() ? "carregamento.png" : g_op.screenshot.c_str());
+        UnloadImage(img);
+        liberarPaisagem();
+        estilo::descarregar();
+        CloseWindow();
+        return 0;
+    }
     if (!g_op.telaMenu.empty()) {  // print do menu: nada de partida, o menu na tela pedida
         g_menu.carregar();
         g_menu.abrir(g_op.telaMenu);
     } else if (g_op.direto || g_op.jogo.semEntrada || g_op.jogo.estudio) {
-        BeginDrawing();
-        ClearBackground({18, 16, 14, 255});
-        DrawText("Carregando o mundo...", 40, GetScreenHeight() - 70, 28, {220, 200, 160, 255});
-        EndDrawing();
+        if (!interativo()) {
+            BeginDrawing();
+            ClearBackground({18, 16, 14, 255});
+            DrawText("Carregando o mundo...", 40, GetScreenHeight() - 70, 28, {220, 200, 160, 255});
+            EndDrawing();
+        }
         iniciarJogo();
     } else {
+        // Tela de carregamento inicial: aparece já com as fontes, enquanto a paisagem do menu é pintada.
         g_menu.carregar();
+        g_tela.abrir(false);
+        g_tela.quadro(0.f, "Preparando o oeste");
+        paisagem(GetScreenWidth(), GetScreenHeight());
     }
     if (g_op.benchmark) {
         rodarBenchmark();
@@ -273,6 +317,7 @@ int main(int argc, char** argv) {
 #endif
     delete g_jogo;
     g_menu.descarregar();
+    liberarPaisagem();
     estilo::descarregar();
     if (IsAudioDeviceReady()) CloseAudioDevice();
     CloseWindow();

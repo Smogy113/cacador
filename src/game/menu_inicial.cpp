@@ -201,15 +201,10 @@ void fundo(Texture2D paisagem) {
 }
 }  // namespace
 
-void MenuInicial::carregar() {
-    estilo::carregar();
-    paisagem_ = pintarPaisagem(GetScreenWidth(), GetScreenHeight());
-}
+void MenuInicial::carregar() { estilo::carregar(); }
 
-void MenuInicial::descarregar() {
-    if (paisagem_.id) UnloadRenderTexture(paisagem_);
-    paisagem_ = {};
-}
+// A paisagem fica guardada: a tela de carregamento a usa logo depois (game/paisagem.h).
+void MenuInicial::descarregar() {}
 
 void MenuInicial::abrir(const std::string& tela) {
     tela_ = tela == "personagem" ? Tela::Personagem : (tela == "configuracoes" ? Tela::Configuracoes : Tela::Principal);
@@ -275,11 +270,7 @@ MenuInicial::Acao MenuInicial::atualizar(ConfigJogo& config) {
 }
 
 void MenuInicial::desenhar(const ConfigJogo& config, bool carregando) const {
-    if (paisagem_.id && (paisagem_.texture.width != GetScreenWidth() || paisagem_.texture.height != GetScreenHeight())) {
-        UnloadRenderTexture(paisagem_);  // a janela mudou de tamanho: pinta de novo, sem esticar
-        paisagem_ = pintarPaisagem(GetScreenWidth(), GetScreenHeight());
-    }
-    fundo(paisagem_.texture);
+    fundo(paisagem(GetScreenWidth(), GetScreenHeight()));  // repinta se a janela mudou de tamanho
     const Cartaz c = cartazNaTela(float(GetScreenWidth()), float(GetScreenHeight()), float(GetTime()));
     const float s = escalaDoCartaz(c);
 

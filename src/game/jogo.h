@@ -1,10 +1,12 @@
 #pragma once
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 #include "raylib.h"
 #include "core/camrig.h"
+#include "core/carregamento.h"
 #include "core/collision.h"
 #include "core/daytime.h"
 #include "core/horse.h"
@@ -36,6 +38,8 @@
 #include "render/terrain_mesh.h"
 
 struct OpcoesJogo {
+    // Chamado no começo de cada etapa do carregamento (tela de carregamento); vazio em prints e benchmark.
+    std::function<void(carregamento::Etapa)> aoCarregar;
     float hora = 9.f;
     bool temPos = false;
     float x = 0, z = 0, yaw = 0;
