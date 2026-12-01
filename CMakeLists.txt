@@ -10,10 +10,9 @@ include(FetchContent)
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
 set(CUSTOMIZE_BUILD ON CACHE BOOL "" FORCE)
-set(SUPPORT_FILEFORMAT_JPG ON CACHE BOOL "" FORCE)
 # Tudo é gerado por código: só ficam os formatos que o jogo usa (PNG das capturas, TTF das fontes e
 # WAV dos laços de som montados em memória). Sem os outros decodificadores o executável fica menor.
-foreach(formato OGG MP3 QOA XM MOD GIF QOI DDS FNT OBJ MTL IQM GLTF VOX M3D)
+foreach(formato JPG OGG MP3 QOA XM MOD GIF QOI DDS FNT OBJ MTL IQM GLTF VOX M3D)
   set(SUPPORT_FILEFORMAT_${formato} OFF CACHE BOOL "" FORCE)
 endforeach()
 FetchContent_Declare(raylib

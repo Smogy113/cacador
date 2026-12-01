@@ -19,6 +19,7 @@ extern const char* FS_BLUR4;
 extern const char* FS_ASSAR_MATERIAL;
 extern const char* FS_ASSAR_TELHADO;
 extern const char* FS_ASSAR_SOLO;
+extern const char* FS_PAISAGEM_MENU;  // fundo do menu e da tela de carregamento
 extern const char* FS_LUZ_PAREDE;
 extern const char* FS_LONGE;
 extern const char* FS_RAIOS;
