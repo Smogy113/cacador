@@ -17,7 +17,9 @@ O resultado precisa ficar pelo menos tão bonito quanto hoje e continuar rodando
 3. **Menu:** `data/menu/entrada.jpg` vira uma paisagem pintada por shader, desenhada uma vez numa
    textura: vale ao entardecer, rio, ponte e morros. O sépia, a vinheta e o grão de hoje continuam
    por cima.
-4. O executável deixa de ler JPG e OGG (`SUPPORT_FILEFORMAT_JPG/OGG` desligados) e fica menor. `data/`
+4. **Tela de carregamento** (pedido do usuário na aprovação): no lugar do "Carregando o mundo..." fixo,
+   uma tela própria que mostra o andamento real, tanto ao abrir o jogo quanto ao entrar numa partida.
+5. O executável deixa de ler JPG e OGG (`SUPPORT_FILEFORMAT_JPG/OGG` desligados) e fica menor. `data/`
    passa a conter só `fontes/` e `lugares.txt`.
 
 ## Fora do escopo
@@ -97,6 +99,28 @@ O resultado precisa ficar pelo menos tão bonito quanto hoje e continuar rodando
 - `MenuInicial::carregar()` desenha numa `RenderTexture` do tamanho da tela, refeita se a tela mudar.
   `fundo()` usa essa textura no lugar da foto. O enquadramento continua com a ponte à vista em telas estreitas.
 
+### Tela de carregamento (`src/game/tela_carregamento.{h,cpp}`, `src/core/carregamento.{h,cpp}`)
+- **Visual:** a mesma paisagem pintada do menu, escurecida para o fim do crepúsculo, com vinheta e grão.
+  - No centro, o tambor de um revolver de seis câmaras visto de frente, desenhado com primitivas. A cada
+    sexto do progresso, uma câmara recebe um cartucho de latão e o tambor gira 60° com um tranco suave.
+  - Embaixo, um pavio que queima da esquerda para a direita, com uma faísca na ponta, e o nome da etapa
+    em EB Garamond ("Erguendo as serras", "Assentando a cidade", "Pintando o chão", "Afinando o vento",
+    "Selando os cavalos", "Acendendo as tochas").
+  - Um título "Caçador" em Rye no alto e, no rodapé, uma dica de jogo sorteada entre as teclas do README.
+- **Andamento real:** `core/carregamento` guarda a lista de etapas com pesos (pura, testável) e converte
+  "etapa k concluída" em fração 0..1 monotônica.
+  - `Jogo` recebe um `std::function<void(int etapa)>` opcional e o chama entre as fases do construtor:
+    mapa/terreno, cenário, luz e texturas assadas, grama/navegação/mapa, personagens e cavalos,
+    sons/combate.
+  - A tela desenha um quadro completo (`BeginDrawing`/`EndDrawing`) em cada chamada. A animação entre
+    etapas é interpolada pelo tempo do relógio, para o tambor não pular.
+- **Ao abrir o jogo:** a tela aparece enquanto as fontes carregam e a paisagem do menu é pintada. Depois
+  passa para o menu com um esmaecimento curto.
+- **Prints e benchmark:** a tela não desenha quando há `--screenshot` ou `--benchmark` (sem mudar a
+  contagem de quadros). `--carregamento F` tira o print da tela na fração F, para conferência.
+- **Web:** sem ASYNCIFY os quadros intermediários não aparecem. Fica o primeiro quadro da tela, o que já é
+  melhor que hoje.
+
 ### Limpeza
 - Apagar `data/solo/`, `data/sons/`, `data/menu/` e `tools/preparar_sons.py`.
 - CMake: `SUPPORT_FILEFORMAT_JPG`/`OGG` em `OFF` e tirar o `--exclude-file data/solo` da web.
@@ -111,6 +135,7 @@ O resultado precisa ficar pelo menos tão bonito quanto hoje e continuar rodando
   - Duração e envelope esperados: tiro com ataque < 5 ms, passo < 0,3 s.
   - Laço sem estalo na emenda (diferença entre a última e a primeira amostra abaixo de um limiar).
   - Interior com cauda mais curta que externa, abafado com menos energia acima de 2 kHz que externa.
+- Testes para `core/carregamento`: frações crescentes, começam em 0 e terminam em 1, nomes não vazios.
 - Capturas antes/depois, com os mesmos argumentos:
   - Chão: `--pos -40 10 --yaw 160 --hora 12 --pitch 36 --dist-camera 3`.
   - Encosta: `--pos -420 -230 --yaw 120 --hora 8 --pitch 24 --dist-camera 3.2`.
