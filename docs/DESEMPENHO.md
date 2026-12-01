@@ -175,6 +175,21 @@ médios foi de 667,47 para 641,14 ms e a dos p95 foi de 752,72 para 720,08 ms.
 Com `--benchmark --frames 40 --qualidade alto`, em 1280×720 no llvmpipe, a cidade passou de
 303,82 para 305,70 ms em média por quadro. A floresta passou de 259,24 para 238,69 ms.
 
+## Tudo por código (0.30)
+
+O chão assado, os sons sintetizados e a paisagem do menu entram uma vez, ao abrir, e não custam nada
+por quadro. As medições abaixo usaram Mesa llvmpipe em 1280×720.
+
+| Medida | 0.29 (arquivos) | 0.30 (código) |
+| --- | ---: | ---: |
+| Baixo, trajeto: quadro médio / triângulos / chamadas | 54,3 ms / 151.549 / 64 | 50,9 ms / 151.549 / 64 |
+| Médio, estrada (`--pos -40 10 --yaw 160 --hora 12 --frames 32`): quadro médio | 90–97 ms | 97–99 ms |
+| Carregamento no Médio (`carregamento=`) | 4,5–5,0 s | 4,6–5,1 s |
+| Síntese de todos os sons | — | 0,08 s |
+| Paisagem do menu 1280×720 | — | 0,43 s |
+| Executável Linux | 4,32 MB | 3,89 MB |
+| Pasta `data/` | 8,2 MB | 0,2 MB |
+
 ## Grama
 
 - `src/render/grama.cpp` monta uma malha indexada por bloco de 8 m. A ordem dos índices mantém
@@ -191,8 +206,12 @@ Em 32 quadros por cena no Alto, a 1280×720 no llvmpipe, o tempo médio passou d
 
 ## Chão
 
-- No Médio e no Alto do PC, `SOLO_DETALHADO` usa mapas de cor de 2048×2048 e normais de
-  1024×1024. Mipmaps e filtro anisotrópico ajudam a manter o detalhe em ângulos rasantes.
+- No Médio e no Alto do PC, `SOLO_DETALHADO` usa mapas de cor (1024×1024 no Médio e 2048×2048 no
+  Alto) e normais de 1024×1024, desenhados por `FS_ASSAR_SOLO` ao abrir o jogo, com mipmaps trilineares.
+- Não há filtro anisotrópico. Na raylib, cada `SetTextureWrap`/`SetTextureFilter` volta a anisotropia
+  para 1, e antes da 0.30 o 4× nunca chegava ao chão. Ativo de verdade, ele custou de 98 para 120 ms no
+  quadro do Médio no llvmpipe. Para ligá-lo, chame `SetTextureFilter(..., TEXTURE_FILTER_ANISOTROPIC_4X)`
+  por último, depois do wrap.
   O shader só amostra os materiais presentes no fragmento e reduz o detalhe entre 45 e 100 m.
 - O LOD de 1 m fica nos pedaços mais próximos no Alto, fora da linha da água. A altura vem da grade
   existente, compartilhada com o restante do jogo. Ao ajustar os raios em `terrain_mesh.cpp`, confira

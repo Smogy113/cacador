@@ -55,7 +55,7 @@ if(EMSCRIPTEN)
     -sEXPORTED_RUNTIME_METHODS=HEAPF32
     # argumentos pela URL (index.html?--direto&--qualidade&baixo): ver web/argumentos.js
     --pre-js ${CMAKE_SOURCE_DIR}/web/argumentos.js
-    --preload-file ${CMAKE_SOURCE_DIR}/data@data --exclude-file "${CMAKE_SOURCE_DIR}/data/solo")
+    --preload-file ${CMAKE_SOURCE_DIR}/data@data)
 endif()
 
 # --- testes ---
