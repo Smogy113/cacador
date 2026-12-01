@@ -83,17 +83,50 @@ void pavio(float x0, float x1, float y, float s, float fracao, double t) {
 void TelaCarregamento::abrir(bool comFundo) {
     semente_ = uint32_t(GetTime() * 1000.0) ^ 0x5eedu;
     comFundo_ = comFundo;
+    etapa_ = 0;
+    vista_ = giro_ = velGiro_ = 0;
+    ultimo_ = -1;
 }
 
-void TelaCarregamento::etapa(carregamento::Etapa e) { quadro(carregamento::fracaoAntes(e), carregamento::nome(e)); }
+void TelaCarregamento::etapa(carregamento::Etapa e) {
+    etapa_ = int(e);
+    avancar(carregamento::fracaoAntes(e), true);
+}
 
-void TelaCarregamento::quadro(float fracao, const char* legenda) {
+void TelaCarregamento::pulso(float dentro) {
+    const auto e = carregamento::Etapa(etapa_);
+    const float a = carregamento::fracaoAntes(e), b = carregamento::fracaoDepois(e);
+    avancar(a + (b - a) * dentro, false);
+}
+
+void TelaCarregamento::avancar(float alvo, bool forcar) {
+    const double agora = GetTime();
+    if (!forcar && ultimo_ >= 0 && agora - ultimo_ < 1.0 / 30.0) return;
+    const float dt = ultimo_ < 0 ? 0.f : float(std::min(agora - ultimo_, 0.1));
+    ultimo_ = agora;
+    // A fração mostrada alcança a real em ~0,15 s; o tambor é uma mola subamortecida (o tranco).
+    vista_ += (std::max(vista_, alvo) - vista_) * (1.f - std::exp(-dt * 14.f));
+    if (dt == 0.f) vista_ = alvo;
+    const int cargas = std::min(6, int(vista_ * 6.f + .02f));
+    const float alvoGiro = cargas * PI / 3.f;
+    for (int k = 0; k < 4; ++k) {  // subpassos: a mola fica estável mesmo com quadros lentos
+        const float h = dt / 4.f;
+        velGiro_ += ((alvoGiro - giro_) * 260.f - velGiro_ * 17.f) * h;
+        giro_ += velGiro_ * h;
+    }
     BeginDrawing();
-    desenhar(fracao, legenda);
+    desenhar(vista_, carregamento::nome(carregamento::Etapa(etapa_)), giro_, cargas);
     EndDrawing();
 }
 
-void TelaCarregamento::desenhar(float fracao, const char* legenda) const {
+void TelaCarregamento::quadro(float fracao, const char* legenda) {
+    const int cargas = std::min(6, int(std::clamp(fracao, 0.f, 1.f) * 6.f + .02f));
+    BeginDrawing();
+    desenhar(fracao, legenda, cargas * PI / 3.f, cargas);
+    EndDrawing();
+}
+
+void TelaCarregamento::desenhar(float fracao, const char* legenda, float giro, int cargas) const {
     const int w = GetScreenWidth(), h = GetScreenHeight();
     const float s = std::min(w / 1280.f, h / 720.f);
     fracao = std::clamp(fracao, 0.f, 1.f);
@@ -114,8 +147,7 @@ void TelaCarregamento::desenhar(float fracao, const char* legenda) const {
     estilo::linha(cx, h * .09f + 104.f * s, 380.f * s, estilo::OURO);
 
     // Uma câmara por sexto do caminho; o tambor gira 60° a cada cartucho, como ao carregar de verdade.
-    const int cargas = std::min(6, int(fracao * 6.f + .02f));
-    tambor({cx, h * .49f}, 96.f * s, cargas, cargas * PI / 3.f);
+    tambor({cx, h * .49f}, 96.f * s, cargas, giro);
 
     const float y = h * .72f;
     pavio(cx - 260.f * s, cx + 260.f * s, y, s, fracao, GetTime());

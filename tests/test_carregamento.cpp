@@ -2,6 +2,7 @@
 
 #include <set>
 #include <string>
+#include <vector>
 
 #include "core/carregamento.h"
 
@@ -45,4 +46,22 @@ TEST_CASE("carregamento: veu que esmaece da tela inicial para o menu") {
         CHECK(v <= antes);
         antes = v;
     }
+}
+
+namespace {
+std::vector<float> g_pulsos;
+void anotar(float f) { g_pulsos.push_back(f); }
+}  // namespace
+
+TEST_CASE("carregamento: pulso dentro da etapa chega a quem escuta") {
+    g_pulsos.clear();
+    carregamento::pulso(0.5f);  // sem ouvinte: não faz nada
+    carregamento::definirPulso(anotar);
+    carregamento::pulso(0.25f);
+    carregamento::pulso(2.f);  // limitado a 0..1
+    carregamento::definirPulso(nullptr);
+    carregamento::pulso(0.75f);
+    REQUIRE(g_pulsos.size() == 2);
+    CHECK(g_pulsos[0] == doctest::Approx(0.25f));
+    CHECK(g_pulsos[1] == doctest::Approx(1.f));
 }

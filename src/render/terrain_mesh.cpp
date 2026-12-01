@@ -1,4 +1,5 @@
 #include "render/terrain_mesh.h"
+#include "core/carregamento.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -105,6 +106,7 @@ TerrenoRender::TerrenoRender(const Terreno& t) : t_(t) {
     p_.resize(n_ * n_);
     for (int j = 0; j < n_; j++)
         for (int i = 0; i < n_; i++) {
+            carregamento::pulso(0.5f + 0.5f * float(j * n_ + i) / float(n_ * n_));
             Pedaco& p = p_[j * n_ + i];
             p.hmin = 1e9f; p.hmax = -1e9f;
             for (float z = 0; z <= TAM; z += 8)

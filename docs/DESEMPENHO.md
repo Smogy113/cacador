@@ -208,10 +208,9 @@ Em 32 quadros por cena no Alto, a 1280×720 no llvmpipe, o tempo médio passou d
 
 - No Médio e no Alto do PC, `SOLO_DETALHADO` usa mapas de cor (1024×1024 no Médio e 2048×2048 no
   Alto) e normais de 1024×1024, desenhados por `FS_ASSAR_SOLO` ao abrir o jogo, com mipmaps trilineares.
-- Não há filtro anisotrópico. Na raylib, cada `SetTextureWrap`/`SetTextureFilter` volta a anisotropia
-  para 1, e antes da 0.30 o 4× nunca chegava ao chão. Ativo de verdade, ele custou de 98 para 120 ms no
-  quadro do Médio no llvmpipe. Para ligá-lo, chame `SetTextureFilter(..., TEXTURE_FILTER_ANISOTROPIC_4X)`
-  por último, depois do wrap.
+- O filtro anisotrópico 4× fica só no Alto e é aplicado por último. Na raylib, cada
+  `SetTextureWrap`/`SetTextureFilter` volta a anisotropia para 1, e antes da 0.30 o 4× nunca chegava ao chão.
+  No Médio ele custou de 98 para 120 ms por quadro no llvmpipe.
   O shader só amostra os materiais presentes no fragmento e reduz o detalhe entre 45 e 100 m.
 - O LOD de 1 m fica nos pedaços mais próximos no Alto, fora da linha da água. A altura vem da grade
   existente, compartilhada com o restante do jogo. Ao ajustar os raios em `terrain_mesh.cpp`, confira

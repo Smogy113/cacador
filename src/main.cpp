@@ -128,9 +128,11 @@ static void iniciarJogo() {
         estilo::carregar();
         g_tela.abrir();
         g_op.jogo.aoCarregar = [](carregamento::Etapa e) { g_tela.etapa(e); };
+        carregamento::definirPulso([](float dentro) { g_tela.pulso(dentro); });
     }
     g_jogo = new Jogo(g_op.jogo);
     g_op.jogo.aoCarregar = nullptr;
+    carregamento::definirPulso(nullptr);
     liberarPaisagem();  // a partida não usa mais o fundo do menu
     std::printf("carregamento=%.2fs\n", GetTime() - t0);
 }

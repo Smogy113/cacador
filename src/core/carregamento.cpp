@@ -20,6 +20,7 @@ constexpr const char* DICAS[] = {
     "À noite as tochas acendem e a lanterna ilumina o caminho.",
     "M abre o mapa, com uma régua de 100 metros.",
 };
+void (*g_ouvinte)(float) = nullptr;
 float total() {
     float t = 0;
     for (float p : PESO) t += p;
@@ -40,6 +41,12 @@ float fracaoDepois(Etapa e) { return int(e) + 1 >= int(Etapa::Total) ? 1.f : fra
 const char* dica(uint32_t semente) {
     constexpr uint32_t n = sizeof(DICAS) / sizeof(DICAS[0]);
     return DICAS[(semente * 2654435761u >> 7) % n];
+}
+
+void definirPulso(void (*ouvinte)(float)) { g_ouvinte = ouvinte; }
+
+void pulso(float dentro) {
+    if (g_ouvinte) g_ouvinte(dentro < 0.f ? 0.f : (dentro > 1.f ? 1.f : dentro));
 }
 
 float veuDoMenu(float t) {

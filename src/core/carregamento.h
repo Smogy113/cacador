@@ -12,6 +12,11 @@ float fracaoAntes(Etapa e);      // fração já concluída quando a etapa come�
 float fracaoDepois(Etapa e);     // fração concluída quando a etapa termina
 const char* dica(uint32_t semente);  // uma dica de jogo para o rodapé
 
+// Pulso: as partes demoradas do carregamento (cenário, terreno) avisam quanto da etapa já foi (0..1),
+// para a tela continuar animada no meio de uma etapa longa. Sem ouvinte, não custa nada.
+void definirPulso(void (*ouvinte)(float dentroDaEtapa));
+void pulso(float dentroDaEtapa);
+
 // Véu escuro sobre o menu logo depois da tela de carregamento inicial: 1 ao abrir, some em
 // ESMAECER_MENU segundos (curva suave).
 constexpr float ESMAECER_MENU = 0.35f;

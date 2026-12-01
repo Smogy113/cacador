@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
+#include "core/carregamento.h"
 #include "core/noise.h"
 #include "render/perfil.h"
 #include "render/shaders.h"
@@ -136,6 +137,7 @@ void Iluminacao::carregarSolo() {
     const int tamCor = nivel_ == Nivel::Alto ? 2048 : 1024, tamNormal = 1024;
     const int locSaida = GetShaderLocation(assar, "saida"), locTam = GetShaderLocation(assar, "tamTex");
     for (int k = 0; k < 6; ++k) {
+        carregamento::pulso(0.1f + 0.5f * k / 6.f);  // tela de carregamento animada
         const bool normal = k % 2 == 1;
         const int tam = normal ? tamNormal : tamCor;
         const float saida = float(k), tamF = float(tam);
@@ -171,9 +173,11 @@ void Iluminacao::carregarSolo() {
     for (int k = 0; k < 6; ++k) {  // mipmaps só no fim: a normal precisa do nível 0 da cor
         Texture2D& tex = mat.maps[mapas[k].slot].texture;
         GenTextureMipmaps(&tex);
-        // Sem anisotrópico: na raylib cada SetTextureWrap/SetTextureFilter volta a anisotropia para 1, e
-        // o chão sempre rodou assim (o 4x custava ~20% do quadro do Médio no llvmpipe).
         SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR);
+        // Anisotrópico 4x só no Alto (chão nítido ao longe, em ângulo rasante). Precisa vir por último:
+        // na raylib cada SetTextureWrap/SetTextureFilter volta a anisotropia para 1. No Médio ele custava
+        // ~20% do quadro no llvmpipe; as placas do Alto o fazem quase de graça.
+        if (nivel_ == Nivel::Alto) SetTextureFilter(tex, TEXTURE_FILTER_ANISOTROPIC_4X);
     }
     sh.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(sh, "matModel");
     sh.locs[SHADER_LOC_MAP_SPECULAR] = GetShaderLocation(sh, "texSombra");
@@ -879,6 +883,7 @@ void Iluminacao::assarMateriais() {
     };
     Shader paredes = carregarShaderPos(FS_ASSAR_MATERIAL), telhados = carregarShaderPos(FS_ASSAR_TELHADO);
     for (int k = 0; k < 4; k++) {
+        carregamento::pulso(0.65f + 0.3f * k / 4.f);
         const Assar& a = lista[k];
         Shader sh = a.fs == FS_ASSAR_MATERIAL ? paredes : telhados;
         if (sh.id == 0 || sh.id == rlGetShaderIdDefault()) continue;  // sem a textura: o shader le a branca (sem relevo)
