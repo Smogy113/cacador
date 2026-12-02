@@ -30,7 +30,7 @@ Em **Personagem**, escolha **Ondulado** ou **Sem cabelo**. A seleção é guarda
 | Mouse | girar a câmera |
 | Rodinha do mouse | para cima aproxima até a primeira pessoa e para baixo afasta |
 | E | montar, desmontar, abrir e fechar portas, ver o quadro de recompensas, puxar o preso pela corda, entregar ao xerife |
-| H | assobiar: o último cavalo que você montou (até 400 m) ou o mais perto (até 150 m) vem até você e para ao alcance de montar |
+| H | assobiar: o último cavalo que você montou (até 400 m) ou o mais perto (até 150 m) vem até você e para ao seu lado, pronto para montar |
 | Segurar E | amarrar o procurado rendido |
 | Enter (no quadro) | aceitar a recompensa do cartaz |
 | Botão direito | mirar |

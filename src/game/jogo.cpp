@@ -625,7 +625,7 @@ void Jogo::assobiar() {
         avisar("Nenhum cavalo ouviu o assobio.");
         return;
     }
-    chamado_.iniciar(i, cavalos_[i], jogador_.pos, nav_.get());
+    chamado_.iniciar(i, cavalos_[i], jogador_, nav_.get());
     relinchoT_ = .55f;
 }
 
@@ -636,7 +636,7 @@ void Jogo::atualizarCavalosSoltos(float dt) {
         Cavalo& c = cavalos_[i];
         Entrada e;
         if (int(i) == chamado_.cavalo()) {
-            e = chamado_.pilotar(c, jogador_.pos, dt);
+            e = chamado_.pilotar(c, jogador_, dt);
             if (chamado_.estado() == EstadoChamado::Desistiu) avisar("O cavalo não achou caminho até você.");
         }
         float faseAnterior = c.passada;

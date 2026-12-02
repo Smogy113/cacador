@@ -38,13 +38,23 @@ void ChamadoCavalo::planejar(Vec3f de, Vec3f jogador) {
     if (nav_ && dxz(de, jogador) > chamado::DIST_DIRETO) rota_ = nav_->rota(de, jogador);
 }
 
-void ChamadoCavalo::iniciar(int cavalo, Cavalo& c, Vec3f jogador, const Navegador* nav) {
+// Direita do jogador: lado > 0 na entrada diminui o yaw, então "direita" é frenteDe(yaw - pi/2).
+static Vec3f direitaDe(float yaw) {
+    Vec3f f = frenteDe(yaw);
+    return {-f.z, 0, f.x};
+}
+
+Vec3f ChamadoCavalo::pontoAoLado(const Corpo& j) const { return j.pos + direitaDe(j.yaw) * (chamado::AO_LADO * lado_); }
+
+void ChamadoCavalo::iniciar(int cavalo, Cavalo& c, const Corpo& jogador, const Navegador* nav) {
     estado_ = EstadoChamado::Vindo;
     cavalo_ = cavalo;
     nav_ = nav;
     ancora_ = c.corpo.pos;
     preso_ = 0;
-    planejar(c.corpo.pos, jogador);
+    parando_ = false;
+    lado_ = dot(c.corpo.pos - jogador.pos, direitaDe(jogador.yaw)) >= 0 ? 1.f : -1.f;
+    planejar(c.corpo.pos, jogador.pos);
     c.guiado = true;
     c.velDesejada = 0;
 }
@@ -61,31 +71,34 @@ void ChamadoCavalo::cancelar(Cavalo& c) {
     estado_ = EstadoChamado::Inativo;
 }
 
-Entrada ChamadoCavalo::pilotar(Cavalo& c, Vec3f jogador, float dt) {
+Entrada ChamadoCavalo::pilotar(Cavalo& c, const Corpo& jogador, float dt) {
     Entrada e;
     if (!ativo()) return e;
     const Corpo& k = c.corpo;
-    const float d = dxz(k.pos, jogador);
+    const Vec3f ponto = pontoAoLado(jogador);
+    const float d = dxz(k.pos, ponto);
 
-    // Chegou: freia e gira no lugar até ficar de frente para o jogador.
-    if (d <= chamado::PARAR) {
+    // Chegou ao lado: freia e gira no lugar até ficar virado como o jogador.
+    if (parando_ && d > chamado::SAIU) parando_ = false;  // o jogador andou: volta a vir
+    if (parando_ || d <= chamado::CHEGADA) {
+        parando_ = true;
         c.velDesejada = 0;
-        float erro = erroRumo(k, jogador);
+        float erro = std::remainder(jogador.yaw - k.yaw, 6.2831853f);
         if (std::fabs(erro) < DE_FRENTE && k.vel < .05f) {
             encerrar(c, EstadoChamado::Chegou);
             return e;
         }
         if (k.vel < .05f) e.lado = ladoPara(erro);
-        // girar parado não conta como preso: o quadro seguinte já está de frente
+        // girar parado não conta como preso
         preso_ = 0;
         ancora_ = k.pos;
         return e;
     }
 
-    if (nav_ && dxz(jogador, destino_) > chamado::REPLANEJAR) planejar(k.pos, jogador);
+    if (nav_ && dxz(jogador.pos, destino_) > chamado::REPLANEJAR) planejar(k.pos, jogador.pos);
     while (proximo_ < rota_.size() && dxz(k.pos, rota_[proximo_]) < PASSOU_PONTO) ++proximo_;
-    const bool direto = d < chamado::DIST_DIRETO || proximo_ >= rota_.size();
-    const Vec3f alvo = direto ? jogador : rota_[proximo_];
+    const bool direto = dxz(k.pos, jogador.pos) < chamado::DIST_DIRETO || proximo_ >= rota_.size();
+    const Vec3f alvo = direto ? ponto : rota_[proximo_];
 
     const float erro = erroRumo(k, alvo);
     e.lado = ladoPara(erro);
