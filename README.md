@@ -2,11 +2,13 @@
 
 Mundo aberto 3D low-poly, medieval, com clima de faroeste: você é um caçador de recompensas
 numa fronteira com cidade murada, vilarejo, fazendas, floresta, rio, ruínas de castelo,
-acampamento de bandidos, mina e cemitério. Feito em C++ com raylib. A geometria é gerada
-ou decodificada pelo próprio código.
+acampamento de bandidos, mina e cemitério. Feito em C++ com raylib. Tudo é gerado pelo próprio
+código: geometria, texturas, sons, o fundo do menu e a tela de carregamento. Os únicos arquivos
+lidos são as fontes e o mapa (`data/fontes` e `data/lugares.txt`).
 
-O protagonista usa uma base humana real quantizada no executável (26,7 mil triângulos, cerca de
-250 KB), em A-pose e pronta para receber cabelo e roupas como camadas. Pessoas distantes e cavalos
+O corpo do protagonista é gerado por código a partir de uma escultura de referência (veja "Corpo do
+caçador"); só a cabeça, as mãos e os pés vêm de uma base humana real quantizada no executável. São
+26,9 mil triângulos em A-pose, prontos para receber cabelo e roupas como camadas. Pessoas distantes e cavalos
 mantêm modelos leves com esqueleto animado na placa de vídeo: andar, correr, respirar parado e
 cavalgar (passo, trote e galope).
 
@@ -29,6 +31,7 @@ Em **Personagem**, escolha **Ondulado** ou **Sem cabelo**. A seleção é guarda
 | Mouse | girar a câmera |
 | Rodinha do mouse | para cima aproxima até a primeira pessoa e para baixo afasta |
 | E | montar, desmontar, abrir e fechar portas, ver o quadro de recompensas, puxar o preso pela corda, entregar ao xerife |
+| H | assobiar: o último cavalo que você montou (até 400 m) ou o mais perto (até 150 m) vem até você e para ao seu lado, pronto para montar |
 | Segurar E | amarrar o procurado rendido |
 | Enter (no quadro) | aceitar a recompensa do cartaz |
 | Botão direito | mirar |
@@ -50,8 +53,8 @@ A água tem ondulações no reflexo do céu, do sol e da lua. Em todos os nívei
 do chão e preenchimento do céu. Na primeira vez o jogo escolhe um nível pela placa de vídeo e
 salva em `config.txt`.
 
-No **Médio** e no **Alto** do PC, o chão usa texturas de 2048×2048 e mapas de relevo para terra,
-grama e pedra. No Alto, a malha próxima também usa o passo de 1 m da grade de alturas do mundo.
+No **Médio** e no **Alto** do PC, o chão usa texturas de grama, terra e pedra com mapas de relevo
+(1024×1024 no Médio e 2048×2048 na cor do Alto), desenhadas pela placa ao abrir o jogo. No Alto, a malha próxima também usa o passo de 1 m da grade de alturas do mundo.
 
 **O caçador de perto (0.18):** no Médio e no Alto, a cabeça do caçador não é feita de triângulos:
 é desenhada pixel a pixel (raymarching) a partir da escultura guardada num bloco 3D. Não tem facetas
@@ -161,6 +164,29 @@ da arena está em `src/game/arena_teste.h`. Os números ficam em `ParametrosInim
 **Painel de depuração (F1):** em "Gráficos" dá para ligar e desligar a cabeça por raymarching (com
 o tempo do quadro ao lado, para comparar o custo), a luz de personagem, a profundidade de campo e a
 granulação/aberração.
+
+**Tudo por código (0.30):** o jogo não lê mais fotos nem gravações:
+- **Chão:** grama, terra e pedra são desenhadas pela placa uma vez, ao abrir, em `FS_ASSAR_SOLO`
+  ([src/render/shaders.cpp](src/render/shaders.cpp)). A grama usa camadas de folhas caídas e lâminas
+  de capim, a terra usa cascalho claro sobre solo escuro e a pedra mistura pedras lascadas de vários
+  tamanhos, poeira e musgo. A cor média de cada uma fica calibrada em ~0,42, porque o terreno é que dá
+  o tom. A normal sai da altura, que a cor guarda no alfa.
+- **Sons:** tiros (campo, sala, longe e atrás da parede), passos em cinco pisos, cascos, recarga,
+  portas, aves, vento e grilos são sintetizados ao abrir, em menos de 0,1 s
+  ([src/core/sintese.cpp](src/core/sintese.cpp), testados em `tests/test_sintese.cpp`). O timbre sai de
+  modos ressonantes (madeira, metal, pedra), de ruído filtrado em bandas (cascalho, capim) e de bolhas
+  (água). Vento e grilos são laços que emendam sem estalo.
+- **Menu:** a paisagem atrás do cartaz é pintada por `FS_PAISAGEM_MENU`: o vale ao entardecer, com
+  o rio, a ponte, as serras e o sol baixo. Ela é desenhada uma vez numa textura do tamanho da janela
+  ([src/game/paisagem.cpp](src/game/paisagem.cpp)).
+- **Tela de carregamento:** usa a mesma paisagem no crepúsculo. O tambor de um revólver ganha um
+  cartucho a cada sexto do caminho, o pavio queima até o fim e o rodapé mostra uma dica. O andamento
+  é o real: o `Jogo` avisa cada etapa, e os pesos são medidos em
+  [src/core/carregamento.cpp](src/core/carregamento.cpp). O desenho fica em
+  [src/game/tela_carregamento.cpp](src/game/tela_carregamento.cpp).
+
+O executável passou de 4,3 MB para 3,9 MB, porque saíram os leitores de JPG, OGG, MP3 e de modelos.
+A pasta `data/` caiu de 8,2 MB para 0,2 MB.
 
 Um dia completo dura 20 minutos. À noite as tochas acendem, a maioria dos moradores vai para casa
 e a sua lanterna ilumina o caminho.
@@ -297,7 +323,7 @@ scripts/screenshot.sh saida.png --hora 18.5  # tira um print sem abrir janela (X
 ```
 
 Opções úteis para testes: `--hora H`, `--pos X Z`, `--yaw graus`, `--qualidade baixo|medio|alto`,
-`--montado`, `--abrir-quadro`, `--mapa arquivo.txt`, `--recompensa N` (aceita o cartaz N),
+`--montado`, `--assobiar` (chama o cavalo no primeiro quadro), `--abrir-quadro`, `--mapa arquivo.txt`, `--recompensa N` (aceita o cartaz N),
 `--tiroteio` (começa perto do bando, já em combate), `--mirar`, `--andar` e `--correr` (o caçador
 anda sozinho para a frente, para capturar a marcha), `--estudio --retrato 0.5` (só o
 caçador, de perto), `--sem-raio` (cabeça de triângulos), `--sem-luz-personagem`, `--sem-foco`, `--sem-paredes`,
@@ -344,6 +370,8 @@ Os argumentos vão na URL, separados por `&` ([web/argumentos.js](web/argumentos
 `index.html?--direto&--sem-entrada&--roteiro-circuito&6&--congelar-no-quadro&45`.
 
 Para repetir medições e comparar capturas entre versões, veja o [guia de desempenho](docs/DESEMPENHO.md).
+
+`--carregamento F --screenshot arquivo.png` tira o print da tela de carregamento na fração F (0 a 1).
 
 Use `--direto` para abrir uma partida sem passar pelo menu inicial e
 `--cabelo sem`, `--cabelo ondulado` ou `--cabelo longo` para escolher o visual daquela execução.

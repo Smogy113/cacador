@@ -3,6 +3,7 @@
 #include <cmath>
 #include <vector>
 #include "core/cartaz.h"
+#include "game/paisagem.h"
 #include "render/estilo.h"
 #include "rlgl.h"
 
@@ -179,16 +180,13 @@ void cabecalho() {
     filete(268, 210);
 }
 
-// Fundo: a foto da entrada, puxada para o sépia, com vinheta e grão de filme.
-void fundo(Texture2D foto) {
+// Fundo: a paisagem pintada pelo shader, puxada para o sépia, com vinheta e grão de filme.
+void fundo(Texture2D paisagem) {
     const int w = GetScreenWidth(), h = GetScreenHeight();
     ClearBackground({24, 19, 14, 255});
-    if (foto.id) {
-        const float zoom = std::max(float(w) / foto.width, float(h) / foto.height);
-        // Corta o lado esquerdo em janelas estreitas para manter a ponte à vista.
-        DrawTexturePro(foto, {foto.width - w / zoom, (foto.height - h / zoom) * .5f, w / zoom, h / zoom},
-                       {0, 0, float(w), float(h)}, {0, 0}, 0, {232, 210, 178, 255});
-    }
+    if (paisagem.id)  // a RenderTexture vem de cabeça para baixo
+        DrawTexturePro(paisagem, {0, 0, float(paisagem.width), -float(paisagem.height)}, {0, 0, float(w), float(h)}, {0, 0}, 0,
+                       {236, 218, 192, 255});
     DrawRectangle(0, 0, w, h, {60, 38, 18, 60});
     const int bw = int(w * .22f), bh = int(h * .22f);
     const Color escuro{14, 10, 6, 190}, nada{14, 10, 6, 0};
@@ -203,16 +201,10 @@ void fundo(Texture2D foto) {
 }
 }  // namespace
 
-void MenuInicial::carregar() {
-    estilo::carregar();
-    fundo_ = LoadTexture(DATA_DIR "/menu/entrada.jpg");
-    if (fundo_.id) SetTextureFilter(fundo_, TEXTURE_FILTER_BILINEAR);
-}
+void MenuInicial::carregar() { estilo::carregar(); }
 
-void MenuInicial::descarregar() {
-    if (fundo_.id) UnloadTexture(fundo_);
-    fundo_ = {};
-}
+// A paisagem fica guardada: a tela de carregamento a usa logo depois (game/paisagem.h).
+void MenuInicial::descarregar() {}
 
 void MenuInicial::abrir(const std::string& tela) {
     tela_ = tela == "personagem" ? Tela::Personagem : (tela == "configuracoes" ? Tela::Configuracoes : Tela::Principal);
@@ -278,7 +270,7 @@ MenuInicial::Acao MenuInicial::atualizar(ConfigJogo& config) {
 }
 
 void MenuInicial::desenhar(const ConfigJogo& config, bool carregando) const {
-    fundo(fundo_);
+    fundo(paisagem(GetScreenWidth(), GetScreenHeight()));  // repinta se a janela mudou de tamanho
     const Cartaz c = cartazNaTela(float(GetScreenWidth()), float(GetScreenHeight()), float(GetTime()));
     const float s = escalaDoCartaz(c);
 

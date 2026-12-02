@@ -1,4 +1,5 @@
 #include "core/terrain.h"
+#include "core/carregamento.h"
 #include <algorithm>
 #include <cmath>
 #include "core/noise.h"
@@ -95,7 +96,8 @@ Terreno::Terreno(const Mapa& mapa, uint32_t semente) : semente_(semente) {
     auto wx = [](int i) { return -META + float(i); };
 
     // 1) morros suaves + montanhas na borda
-    for (int j = 0; j < R; j++)
+    for (int j = 0; j < R; j++) {
+        if (j % 64 == 0) carregamento::pulso(0.4f * j / R);  // a tela de carregamento segue animada
         for (int i = 0; i < R; i++) {
             float x = wx(i), z = wx(j);
             float base = 4.f + (fbm2D(x * 0.0035f, z * 0.0035f, semente, 4) * 0.5f + 0.5f) * 24.f;
@@ -105,6 +107,8 @@ Terreno::Terreno(const Mapa& mapa, uint32_t semente) : semente_(semente) {
             float picos = 110.f + fbm2D(x * 0.012f, z * 0.012f, semente + 3, 3) * 40.f;
             alt_[idx(i, j)] = base + m * m * picos;
         }
+    }
+    carregamento::pulso(0.5f);
 
     // 2) rio: escava um leito e marca a agua
     std::vector<Vec3f> curso = catmull(std::vector<Vec3f>(std::begin(RIO), std::end(RIO)), 8);

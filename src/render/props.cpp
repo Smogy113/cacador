@@ -1,4 +1,5 @@
 #include "render/props.h"
+#include "core/carregamento.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -1068,7 +1069,9 @@ void Cenario::construir(const Mapa& mapa, const Terreno& t, MundoColisao& col, u
     g.portas = &portas_;
     g.interiores = &interiores_;
     rotasNPC.clear();
+    int feitos = 0;
     for (auto& l : mapa.lugares) {
+        carregamento::pulso(0.1f * float(feitos++) / float(mapa.lugares.size()));  // tela de carregamento animada
         std::vector<Vec3f> rota;
         switch (l.tipo) {
             case TipoLugar::Cidade: gerarCidade(g, l, *this, rota); break;
@@ -1091,8 +1094,20 @@ void Cenario::construir(const Mapa& mapa, const Terreno& t, MundoColisao& col, u
     std::vector<std::vector<ArvoreInst>> arv(n_ * n_);
     espalharVegetacao(g, mapa, arv, n_, semente);
 
+    // Peso de cada pedaço para a tela de carregamento: a oclusão dos prédios domina o tempo, e a
+    // cidade inteira cai em poucos pedaços; contar pedaços deixaria o pavio parado nela.
+    std::vector<double> peso(n_ * n_, 1.0);
+    double pesoTotal = 0, pesoFeito = 0;
+    for (int k = 0; k < n_ * n_; k++) {
+        if (auto io = g.constr.find(k); io != g.constr.end()) peso[k] += io->second.triangulos() * 0.01;
+        for (int qd = 0; qd < 4; qd++)
+            if (auto id = g.predioDet.find(k * 4 + qd); id != g.predioDet.end()) peso[k] += id->second.triangulos() * 0.01;
+        pesoTotal += peso[k];
+    }
     for (int j = 0; j < n_; j++)
         for (int i = 0; i < n_; i++) {
+            carregamento::pulso(0.15f + 0.85f * float(pesoFeito / pesoTotal));
+            pesoFeito += peso[j * n_ + i];
             Pedaco& p = p_[j * n_ + i];
             p.centro = {-Terreno::META + (i + .5f) * TAM, t.altura(-Terreno::META + (i + .5f) * TAM, -Terreno::META + (j + .5f) * TAM),
                         -Terreno::META + (j + .5f) * TAM};
@@ -1120,6 +1135,7 @@ void Cenario::construir(const Mapa& mapa, const Terreno& t, MundoColisao& col, u
                     Q.limitesDet = GetMeshBoundingBox(Q.det);
                     Q.limitesCasca = GetMeshBoundingBox(Q.casca);
                     Q.tem = true;
+                    carregamento::pulso(0.15f + 0.85f * float((pesoFeito - peso[k] * (3 - qd) / 4.0) / pesoTotal));
                 }
             }
             if (!p.arvores.empty()) {

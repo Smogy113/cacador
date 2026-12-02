@@ -10,6 +10,7 @@ struct Entrada {
     bool mirar = false, atirar = false, recarregar = false, segurarInteragir = false, aceitar = false;
     int escolherMunicao = -2;      // -1 comum, 0..2 slot de bala gravada, -2 = sem troca neste quadro
     bool proximaMunicao = false;   // Tab: passa para a proxima municao carregada
+    bool assobiar = false;         // H: chama o cavalo
     float mouseDx = 0, mouseDy = 0, rodinha = 0;
 };
 

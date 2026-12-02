@@ -66,8 +66,9 @@ void moverCavalo(Cavalo& c, const Entrada& e, float dt, const Terreno& t, const 
     const float yawAntes = k.yaw;
     float chao = std::max(t.altura(k.pos.x, k.pos.z), col.alturaPiso(k.pos.x, k.pos.z, std::max(k.pos.y, t.altura(k.pos.x, k.pos.z))));
     float alvo = 0, taxa = 8.f;
-    if (c.montado) {
-        if (e.frente > 0.1f) { alvo = e.correr ? VEL_GALOPE : VEL_TROTE; taxa = ACEL_CAVALO; }
+    if (c.montado || c.guiado) {
+        if (c.guiado && !c.montado) { alvo = c.velDesejada; if (alvo > k.vel) taxa = ACEL_CAVALO; }
+        else if (e.frente > 0.1f) { alvo = e.correr ? VEL_GALOPE : VEL_TROTE; taxa = ACEL_CAVALO; }
         else if (e.frente < -0.1f) taxa = 14.f;
         if (chao < t.nivelAgua() - 0.6f) alvo = std::min(alvo, VEL_PASSO);  // agua funda
         float giro = 2.4f * (1.f - 0.55f * k.vel / VEL_GALOPE);

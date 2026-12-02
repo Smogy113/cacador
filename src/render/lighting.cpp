@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
+#include "core/carregamento.h"
 #include "core/noise.h"
 #include "render/perfil.h"
 #include "render/shaders.h"
@@ -120,27 +121,63 @@ void Iluminacao::carregarSolo() {
     if (sh.id == 0 || sh.id == rlGetShaderIdDefault()) return;
     Material mat = LoadMaterialDefault();
     mat.shader = sh;
-    struct MapaSolo { int slot; const char* uniforme; const char* arquivo; };
+    // Grama, terra e rocha são desenhadas aqui mesmo (FS_ASSAR_SOLO): a cor primeiro, com a altura no
+    // alfa, e depois a normal tirada dessa altura. Nenhum arquivo é lido.
+    Shader assar = carregarShaderPos(FS_ASSAR_SOLO);
+    if (assar.id == 0 || assar.id == rlGetShaderIdDefault()) {
+        UnloadMaterial(mat);
+        return;
+    }
+    struct MapaSolo { int slot; const char* uniforme; };
     constexpr MapaSolo mapas[] = {
-        {MATERIAL_MAP_ALBEDO, "corGramaSolo", DATA_DIR "/solo/grama.jpg"},
-        {MATERIAL_MAP_NORMAL, "normalGramaSolo", DATA_DIR "/solo/grama-normal.jpg"},
-        {MATERIAL_MAP_ROUGHNESS, "corTerraSolo", DATA_DIR "/solo/terra.jpg"},
-        {MATERIAL_MAP_OCCLUSION, "normalTerraSolo", DATA_DIR "/solo/terra-normal.jpg"},
-        {MATERIAL_MAP_EMISSION, "corRochaSolo", DATA_DIR "/solo/rocha.jpg"},
-        {MATERIAL_MAP_HEIGHT, "normalRochaSolo", DATA_DIR "/solo/rocha-normal.jpg"},
+        {MATERIAL_MAP_ALBEDO, "corGramaSolo"},     {MATERIAL_MAP_NORMAL, "normalGramaSolo"},
+        {MATERIAL_MAP_ROUGHNESS, "corTerraSolo"},  {MATERIAL_MAP_OCCLUSION, "normalTerraSolo"},
+        {MATERIAL_MAP_EMISSION, "corRochaSolo"},   {MATERIAL_MAP_HEIGHT, "normalRochaSolo"},
     };
-    for (const auto& mapa : mapas) {
-        Texture2D& tex = mat.maps[mapa.slot].texture;
-        tex = LoadTexture(mapa.arquivo);
-        if (!tex.id) {
+    const int tamCor = nivel_ == Nivel::Alto ? 2048 : 1024, tamNormal = 1024;
+    const int locSaida = GetShaderLocation(assar, "saida"), locTam = GetShaderLocation(assar, "tamTex");
+    for (int k = 0; k < 6; ++k) {
+        carregamento::pulso(0.1f + 0.5f * k / 6.f);  // tela de carregamento animada
+        const bool normal = k % 2 == 1;
+        const int tam = normal ? tamNormal : tamCor;
+        const float saida = float(k), tamF = float(tam);
+        RenderTexture2D rt = LoadRenderTexture(tam, tam);
+        if (!rt.id) {
+            UnloadShader(assar);
             UnloadMaterial(mat);
             return;
         }
+        const Texture2D cor = normal ? mat.maps[mapas[k - 1].slot].texture : Texture2D{};
+        BeginTextureMode(rt);
+        ClearBackground(BLANK);
+        BeginShaderMode(assar);
+        SetShaderValue(assar, locSaida, &saida, SHADER_UNIFORM_FLOAT);
+        SetShaderValue(assar, locTam, &tamF, SHADER_UNIFORM_FLOAT);
+        rlSetBlendFactors(RL_ONE, RL_ZERO, RL_FUNC_ADD);  // grava o alfa (altura) como está
+        BeginBlendMode(BLEND_CUSTOM);
+        if (normal)  // a cor vai em texture0; o shader lê a altura dela pelo gl_FragCoord
+            DrawTexturePro(cor, {0, 0, float(cor.width), float(cor.height)}, {0, 0, tamF, tamF}, {0, 0}, 0, WHITE);
+        else
+            DrawRectangle(0, 0, tam, tam, WHITE);
+        EndBlendMode();
+        EndShaderMode();
+        EndTextureMode();
+        rlUnloadFramebuffer(rt.id);  // fica só a textura; o material a libera junto com o resto
+        Texture2D& tex = mat.maps[mapas[k].slot].texture;
+        tex = rt.texture;
+        SetTextureWrap(tex, TEXTURE_WRAP_REPEAT);
+        if (!normal) SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);  // a normal lê a altura entre texels
+        sh.locs[SHADER_LOC_MAP_ALBEDO + mapas[k].slot] = GetShaderLocation(sh, mapas[k].uniforme);
+    }
+    UnloadShader(assar);
+    for (int k = 0; k < 6; ++k) {  // mipmaps só no fim: a normal precisa do nível 0 da cor
+        Texture2D& tex = mat.maps[mapas[k].slot].texture;
         GenTextureMipmaps(&tex);
         SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR);
-        SetTextureFilter(tex, TEXTURE_FILTER_ANISOTROPIC_4X);
-        SetTextureWrap(tex, TEXTURE_WRAP_REPEAT);
-        sh.locs[SHADER_LOC_MAP_ALBEDO + mapa.slot] = GetShaderLocation(sh, mapa.uniforme);
+        // Anisotrópico 4x só no Alto (chão nítido ao longe, em ângulo rasante). Precisa vir por último:
+        // na raylib cada SetTextureWrap/SetTextureFilter volta a anisotropia para 1. No Médio ele custava
+        // ~20% do quadro no llvmpipe; as placas do Alto o fazem quase de graça.
+        if (nivel_ == Nivel::Alto) SetTextureFilter(tex, TEXTURE_FILTER_ANISOTROPIC_4X);
     }
     sh.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(sh, "matModel");
     sh.locs[SHADER_LOC_MAP_SPECULAR] = GetShaderLocation(sh, "texSombra");
@@ -846,6 +883,7 @@ void Iluminacao::assarMateriais() {
     };
     Shader paredes = carregarShaderPos(FS_ASSAR_MATERIAL), telhados = carregarShaderPos(FS_ASSAR_TELHADO);
     for (int k = 0; k < 4; k++) {
+        carregamento::pulso(0.65f + 0.3f * k / 4.f);
         const Assar& a = lista[k];
         Shader sh = a.fs == FS_ASSAR_MATERIAL ? paredes : telhados;
         if (sh.id == 0 || sh.id == rlGetShaderIdDefault()) continue;  // sem a textura: o shader le a branca (sem relevo)

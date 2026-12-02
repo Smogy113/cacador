@@ -10,8 +10,11 @@ include(FetchContent)
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
 set(CUSTOMIZE_BUILD ON CACHE BOOL "" FORCE)
-set(SUPPORT_FILEFORMAT_JPG ON CACHE BOOL "" FORCE)
-set(SUPPORT_FILEFORMAT_OGG ON CACHE BOOL "" FORCE)
+# Tudo é gerado por código: só ficam os formatos que o jogo usa (PNG das capturas, TTF das fontes e
+# WAV dos laços de som montados em memória). Sem os outros decodificadores o executável fica menor.
+foreach(formato JPG OGG MP3 QOA XM MOD GIF QOI DDS FNT OBJ MTL IQM GLTF VOX M3D)
+  set(SUPPORT_FILEFORMAT_${formato} OFF CACHE BOOL "" FORCE)
+endforeach()
 FetchContent_Declare(raylib
   GIT_REPOSITORY https://github.com/raysan5/raylib.git
   GIT_TAG 5.5 GIT_SHALLOW TRUE)
@@ -52,7 +55,7 @@ if(EMSCRIPTEN)
     -sEXPORTED_RUNTIME_METHODS=HEAPF32
     # argumentos pela URL (index.html?--direto&--qualidade&baixo): ver web/argumentos.js
     --pre-js ${CMAKE_SOURCE_DIR}/web/argumentos.js
-    --preload-file ${CMAKE_SOURCE_DIR}/data@data --exclude-file "${CMAKE_SOURCE_DIR}/data/solo")
+    --preload-file ${CMAKE_SOURCE_DIR}/data@data)
 endif()
 
 # --- testes ---

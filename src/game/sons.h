@@ -2,12 +2,14 @@
 #include <array>
 #include <cstdint>
 #include <vector>
+#include "core/sintese.h"
 #include "raylib.h"
 
 enum class PisoSonoro { Terra, Capim, Pedra, Madeira, Agua, Total };
 enum class AcusticaTiro { Externa, Interior, Distante, Obstruida, Total };
 
-// Efeitos mono para posicionar no estéreo e ambientes estéreo em streaming.
+// Sons sintetizados em código (core/sintese) ao carregar: efeitos mono para posicionar no estéreo e
+// ambientes estéreo em laço, tocados em fluxo a partir de um WAV em memória.
 class Sons {
 public:
     void carregar();  // chamado depois de InitAudioDevice
@@ -21,6 +23,8 @@ public:
     void recarga();
     void moverPorta(float volume, float pan);
     void fecharPorta(float volume, float pan);
+    void assobio();  // o jogador assobia: no centro
+    void relincho(float volume, float pan);
     // Atualiza os buffers também nos menus abertos durante o jogo.
     void ambiente(float dt, float noite, bool interior, bool pausado);
 
@@ -31,6 +35,7 @@ private:
     };
     struct Faixa {
         Music musica{};
+        std::vector<unsigned char> wav;  // a música lê daqui enquanto toca
         float volume = 0;
         bool tocando = false;
     };
@@ -39,16 +44,16 @@ private:
     std::array<Banco, size_t(AcusticaTiro::Total)> tiros_;
     std::array<Banco, size_t(PisoSonoro::Total)> passos_;
     Banco cascoMacio_, cascoDuro_, cascoAgua_;
-    Banco recargas_, rangidos_, batentes_, passaros_;
+    Banco recargas_, rangidos_, batentes_, passaros_, assobios_, relinchos_;
     Faixa vento_, insetos_;
     float atePassaro_ = 2.5f;
     uint32_t semente_ = 12345;
 
     float aleatorio();
     void tocar(Banco& banco, float volume, float pan, float variarTom);
-    static void carregarBanco(Banco& banco, const char* nome, int quantas);
+    static void carregarBanco(Banco& banco, const std::vector<sintese::Amostras>& variantes);
     static void descarregarBanco(Banco& banco);
-    static Faixa carregarFaixa(const char* nome);
+    static void carregarFaixa(Faixa& faixa, const sintese::Amostras& laco);
     static void atualizarFaixa(Faixa& faixa, float alvo, float transicao);
     static void descarregarFaixa(Faixa& faixa);
 };
