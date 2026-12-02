@@ -66,6 +66,7 @@ static Opcoes lerArgs(int argc, char** argv) {
         else if (a == "--pitch") o.jogo.pitch = (float)std::atof(prox());
         else if (a == "--mapa") o.jogo.arquivoMapa = prox();
         else if (a == "--montado") o.jogo.comecarMontado = true;
+        else if (a == "--assobiar") o.jogo.assobiar = true;
         else if (a == "--sem-raio") o.jogo.semCabecaRaio = true;
         else if (a == "--sem-luz-personagem") o.jogo.semLuzPersonagem = true;
         else if (a == "--sem-foco") o.jogo.semFoco = true;

@@ -153,6 +153,7 @@ Jogo::Jogo(const OpcoesJogo& op) : op_(op), relogio_(op.hora) {
     mapaAberto_ = op.abrirMapa;
     dbg_.aberto = op.abrirDepuracao;
     atualizarRota(0.f);
+    if (op.assobiar) assobiar();
     if (!op.semEntrada) DisableCursor();
 }
 
@@ -177,6 +178,7 @@ Entrada Jogo::lerEntrada() {
     if (IsKeyPressed(KEY_THREE)) e.escolherMunicao = 1;
     if (IsKeyPressed(KEY_FOUR)) e.escolherMunicao = 2;
     e.proximaMunicao = IsKeyPressed(KEY_TAB);
+    e.assobiar = IsKeyPressed(KEY_H);
     if (dbg_.aberto) {  // o mouse e do painel
         e.mirar = e.atirar = false;
         e.escolherMunicao = -2;
@@ -286,6 +288,10 @@ void Jogo::desenharInterface() {
         else if (quadroPerto_ >= 0) desenharDica("E", "ver recompensas");
         else if (cavaloPerto_ >= 0) desenharDica("E", "montar");
         else if (portaPerto_ >= 0) desenharDica("E", cenario_.portas()[portaPerto_].querAberta ? "fechar a porta" : "abrir a porta");
+        else if (chamado_.ativo()) desenharDica("", "Seu cavalo está vindo...");
+        else if (montadoEm_ < 0 && ultimoMontado_ >= 0 && !cavalos_[ultimoMontado_].montado &&
+                 std::hypot(cavalos_[ultimoMontado_].corpo.pos.x - jogador_.pos.x, cavalos_[ultimoMontado_].corpo.pos.z - jogador_.pos.z) > 15.f)
+            desenharDica("H", "assobiar para o cavalo");
         return;
     }
     desenharPausa(int(luz_.nivel()), VERSAO_JOGO);
@@ -487,8 +493,13 @@ void Jogo::atualizar(float dt) {
     atualizarRota(dt);
     atualizarAmbienteSonoro(dt);
     populacao_.atualizar(dt, relogio_, *terreno_, col_, jogador_.pos);
-    for (size_t i = 0; i < cavalos_.size(); i++)
-        if (int(i) != montadoEm_) moverCavalo(cavalos_[i], Entrada{}, dt, *terreno_, col_);
+    if (montadoEm_ >= 0) {
+        ultimoMontado_ = montadoEm_;
+        if (chamado_.ativo()) chamado_.cancelar(cavalos_[chamado_.cavalo()]);  // montou antes de ele chegar
+    } else if (e.assobiar && morteT_ < 0) {
+        assobiar();
+    }
+    atualizarCavalosSoltos(dt);
     atualizarCabelo(dt);
     terrenoR_->atualizar(jogador_.pos, luz_.efeitos().distanciaVisao, tempo_);
     cenario_.atualizar(jogador_.pos, tempo_);
@@ -606,8 +617,48 @@ void Jogo::desenharAtores(Material& mat, Material& matPele, bool sombraBolha, fl
     }
 }
 
+void Jogo::assobiar() {
+    if (sons_.ok()) sons_.assobio();
+    if (chamado_.ativo()) chamado_.cancelar(cavalos_[chamado_.cavalo()]);
+    int i = chamado::escolherCavalo(cavalos_, ultimoMontado_, jogador_.pos);
+    if (i < 0) {
+        avisar("Nenhum cavalo ouviu o assobio.");
+        return;
+    }
+    chamado_.iniciar(i, cavalos_[i], jogador_.pos, nav_.get());
+    relinchoT_ = .55f;
+}
+
+// Cavalos sem cavaleiro: o chamado pelo assobio vem até o jogador, os outros ficam onde estão.
+void Jogo::atualizarCavalosSoltos(float dt) {
+    for (size_t i = 0; i < cavalos_.size(); i++) {
+        if (int(i) == montadoEm_) continue;
+        Cavalo& c = cavalos_[i];
+        Entrada e;
+        if (int(i) == chamado_.cavalo()) {
+            e = chamado_.pilotar(c, jogador_.pos, dt);
+            if (chamado_.estado() == EstadoChamado::Desistiu) avisar("O cavalo não achou caminho até você.");
+        }
+        float faseAnterior = c.passada;
+        moverCavalo(c, e, dt, *terreno_, col_);
+        if (!sons_.ok() || c.andadura == Andadura::Parado) continue;
+        float dist = std::hypot(c.corpo.pos.x - jogador_.pos.x, c.corpo.pos.z - jogador_.pos.z);
+        if (dist > 70.f) continue;
+        ContatosCavalo contatos = contatosCavalo(c.andadura, faseAnterior, c.passada);
+        float volume = lerp(.44f, .67f, c.corpo.vel / VEL_GALOPE) / (1.f + dist * .09f);
+        PisoSonoro piso = pisoSonoro(c.corpo.pos);
+        for (int k = 0; k < contatos.total; ++k) sons_.casco(piso, volume * contatos.batidas[k].intensidade, panSonoro(c.corpo.pos, .3f));
+    }
+    if (relinchoT_ >= 0 && (relinchoT_ -= dt) < 0 && chamado_.ativo() && sons_.ok()) {
+        const Vec3f p = cavalos_[chamado_.cavalo()].corpo.pos;
+        float dist = std::hypot(p.x - jogador_.pos.x, p.z - jogador_.pos.z);
+        sons_.relincho(1.f / (1.f + dist * .025f), panSonoro(p, .3f));
+    }
+}
+
 void Jogo::teleportar(float x, float z, float yawGraus, float hora) {
     modeloJogador_.reiniciarCabelo();
+    if (chamado_.ativo()) chamado_.cancelar(cavalos_[chamado_.cavalo()]);
     if (montadoEm_ >= 0) { cavalos_[montadoEm_].montado = false; montadoEm_ = -1; }
     jogador_.pos = {x, terreno_->altura(x, z), z};
     jogador_.yaw = rig_.yaw = yawGraus * DEG2RAD;

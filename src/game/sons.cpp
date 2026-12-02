@@ -91,6 +91,8 @@ void Sons::carregar() {
     carregarBanco(rangidos_, variantes(3, 4242u, sintese::portaRangido));
     carregarBanco(batentes_, variantes(3, 777u, sintese::portaBatente));
     carregarBanco(passaros_, variantes(5, 3u, sintese::ave));
+    carregarBanco(assobios_, variantes(3, 1717u, sintese::assobio));
+    carregarBanco(relinchos_, variantes(3, 616u, sintese::relincho));
     carregarFaixa(vento_, sintese::ventoLaco());
     carregarFaixa(insetos_, sintese::insetosLaco());
     atePassaro_ = 2.5f;
@@ -100,7 +102,7 @@ void Sons::descarregar() {
     if (!ok_) return;
     for (auto& banco : tiros_) descarregarBanco(banco);
     for (auto& banco : passos_) descarregarBanco(banco);
-    for (auto* banco : {&cascoMacio_, &cascoDuro_, &cascoAgua_, &recargas_, &rangidos_, &batentes_, &passaros_})
+    for (auto* banco : {&cascoMacio_, &cascoDuro_, &cascoAgua_, &recargas_, &rangidos_, &batentes_, &passaros_, &assobios_, &relinchos_})
         descarregarBanco(*banco);
     descarregarFaixa(vento_);
     descarregarFaixa(insetos_);
@@ -145,6 +147,10 @@ void Sons::recarga() { tocar(recargas_, .55f, .46f, 0.f); }
 void Sons::moverPorta(float volume, float pan) { tocar(rangidos_, .47f * volume, pan, .075f); }
 
 void Sons::fecharPorta(float volume, float pan) { tocar(batentes_, .57f * volume, pan, .045f); }
+
+void Sons::assobio() { tocar(assobios_, .6f, .5f, .03f); }
+
+void Sons::relincho(float volume, float pan) { tocar(relinchos_, .62f * volume, pan, .06f); }
 
 void Sons::ambiente(float dt, float noite, bool interior, bool pausado) {
     if (!ok_) return;

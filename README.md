@@ -30,6 +30,7 @@ Em **Personagem**, escolha **Ondulado** ou **Sem cabelo**. A seleção é guarda
 | Mouse | girar a câmera |
 | Rodinha do mouse | para cima aproxima até a primeira pessoa e para baixo afasta |
 | E | montar, desmontar, abrir e fechar portas, ver o quadro de recompensas, puxar o preso pela corda, entregar ao xerife |
+| H | assobiar: o último cavalo que você montou (até 400 m) ou o mais perto (até 150 m) vem até você e para ao alcance de montar |
 | Segurar E | amarrar o procurado rendido |
 | Enter (no quadro) | aceitar a recompensa do cartaz |
 | Botão direito | mirar |
@@ -289,7 +290,7 @@ scripts/screenshot.sh saida.png --hora 18.5  # tira um print sem abrir janela (X
 ```
 
 Opções úteis para testes: `--hora H`, `--pos X Z`, `--yaw graus`, `--qualidade baixo|medio|alto`,
-`--montado`, `--abrir-quadro`, `--mapa arquivo.txt`, `--recompensa N` (aceita o cartaz N),
+`--montado`, `--assobiar` (chama o cavalo no primeiro quadro), `--abrir-quadro`, `--mapa arquivo.txt`, `--recompensa N` (aceita o cartaz N),
 `--tiroteio` (começa perto do bando, já em combate), `--mirar`, `--andar` e `--correr` (o caçador
 anda sozinho para a frente, para capturar a marcha), `--estudio --retrato 0.5` (só o
 caçador, de perto), `--sem-raio` (cabeça de triângulos), `--sem-luz-personagem`, `--sem-foco`, `--sem-paredes`,

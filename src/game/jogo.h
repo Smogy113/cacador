@@ -10,6 +10,7 @@
 #include "core/collision.h"
 #include "core/daytime.h"
 #include "core/horse.h"
+#include "core/chamado_cavalo.h"
 #include "core/locomocao.h"
 #include "core/motion.h"
 #include "core/npc.h"
@@ -48,6 +49,7 @@ struct OpcoesJogo {
     bool congelarHora = false;
     bool semEntrada = false;  // modo screenshot
     bool comecarMontado = false;
+    bool assobiar = false;  // assobia no primeiro quadro (screenshots do cavalo chegando)
     float girarCamera = 0;  // graus (so para screenshots)
     bool abrirQuadro = false;
     float distCamera = 0;  // 0 = padrao (so para screenshots)
@@ -117,6 +119,9 @@ private:
     std::vector<ModeloCavaloAnat> modelosCavalo_;
     int montadoEm_ = -1;
     int cavaloPerto_ = -1;
+    int ultimoMontado_ = -1;  // atende o assobio primeiro
+    ChamadoCavalo chamado_;
+    float relinchoT_ = -1;    // espera curta entre o assobio e o relincho de resposta
     std::vector<std::vector<Cartaz>> cartazes_;  // um conjunto por quadro
     int quadroPerto_ = -1, quadroAberto_ = -1, cartazSel_ = 0;
     float tempoTotal_ = 0;
@@ -211,6 +216,8 @@ private:
     bool interagirCacada(Entrada& e);   // consome o E quando ele serve a cacada
     bool entregarNoXerife();
     void aoMontar();
+    void assobiar();
+    void atualizarCavalosSoltos(float dt);
     void aoDesmontar();
     void aceitarCartaz(int quadro, int indice);
     void avisar(const std::string& texto);

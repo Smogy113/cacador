@@ -23,6 +23,8 @@ public:
     void recarga();
     void moverPorta(float volume, float pan);
     void fecharPorta(float volume, float pan);
+    void assobio();  // o jogador assobia: no centro
+    void relincho(float volume, float pan);
     // Atualiza os buffers também nos menus abertos durante o jogo.
     void ambiente(float dt, float noite, bool interior, bool pausado);
 
@@ -42,7 +44,7 @@ private:
     std::array<Banco, size_t(AcusticaTiro::Total)> tiros_;
     std::array<Banco, size_t(PisoSonoro::Total)> passos_;
     Banco cascoMacio_, cascoDuro_, cascoAgua_;
-    Banco recargas_, rangidos_, batentes_, passaros_;
+    Banco recargas_, rangidos_, batentes_, passaros_, assobios_, relinchos_;
     Faixa vento_, insetos_;
     float atePassaro_ = 2.5f;
     uint32_t semente_ = 12345;
