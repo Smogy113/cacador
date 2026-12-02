@@ -19,6 +19,8 @@ struct Cavalo {
     Corpo corpo;
     Andadura andadura = Andadura::Parado;
     bool montado = false;
+    bool guiado = false;    // vem sozinho (assobio): obedece ao lado da entrada e a velDesejada
+    float velDesejada = 0;  // m/s, só quando guiado
     float passada = 0;  // fase da animacao
 };
 

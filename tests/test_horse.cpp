@@ -177,3 +177,21 @@ TEST_CASE("batidas do cavalo cruzam quadros e ciclos sem se duplicar") {
         CHECK(contatosCavalo(andadura, 0, 10.f * arco).total <= 4);
     }
 }
+TEST_CASE("cavalo guiado obedece sem cavaleiro; solto ignora a entrada") {
+    Cavalo c = novoCavalo(-200, 0);
+    c.guiado = true;
+    c.velDesejada = VEL_PASSO;
+    Entrada e; e.lado = 1;
+    for (int i = 0; i < 120; i++) moverCavalo(c, e, 1 / 60.f, planoH(), MundoColisao{});
+    CHECK(c.corpo.vel == doctest::Approx(VEL_PASSO));
+    CHECK(c.andadura == Andadura::Passo);
+    CHECK(c.corpo.yaw < -1.f);  // lado > 0 vira para a direita
+    c.velDesejada = VEL_GALOPE;
+    for (int i = 0; i < 240; i++) moverCavalo(c, Entrada{}, 1 / 60.f, planoH(), MundoColisao{});
+    CHECK(c.corpo.vel == doctest::Approx(VEL_GALOPE));
+
+    Cavalo solto = novoCavalo(-200, 50);
+    for (int i = 0; i < 60; i++) moverCavalo(solto, e, 1 / 60.f, planoH(), MundoColisao{});
+    CHECK(solto.corpo.vel == 0.f);
+    CHECK(solto.corpo.yaw == 0.f);
+}
