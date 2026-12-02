@@ -36,6 +36,8 @@ std::vector<std::pair<std::string, Amostras>> todos() {
     v.push_back({"rangido", portaRangido(7)});
     v.push_back({"batente", portaBatente(7)});
     v.push_back({"ave", ave(7)});
+    v.push_back({"assobio", assobio(7)});
+    v.push_back({"relincho", relincho(7)});
     v.push_back({"vento", ventoLaco()});
     v.push_back({"insetos", insetosLaco()});
     return v;
@@ -133,4 +135,26 @@ TEST_CASE("sintese: wav em memoria") {
 
 TEST_CASE("sintese: madeira mais grave que pedra") {
     CHECK(energiaAcima(passo(1, Piso::Madeira), 1500) < energiaAcima(passo(1, Piso::Pedra), 1500));
+}
+
+TEST_CASE("sintese: assobio humano de dois tons") {
+    CHECK(assobio(1).dados == assobio(1).dados);
+    CHECK(assobio(1).dados != assobio(2).dados);
+    for (uint32_t s = 1; s <= 4; ++s) {
+        const Amostras a = assobio(s);
+        CAPTURE(s);
+        CHECK(segundos(a) >= .6f);
+        CHECK(segundos(a) <= 1.6f);
+        // tom puro entre ~1,8 e 3 kHz: quase nada abaixo de 1,2 kHz nem acima de 4,5 kHz
+        CHECK(energiaAcima(a, 1200) > .85f);
+        CHECK(energiaAcima(a, 4500) < .1f);
+    }
+}
+
+TEST_CASE("sintese: relincho curto e mais grave que o assobio") {
+    CHECK(relincho(1).dados != relincho(2).dados);
+    const Amostras r = relincho(1);
+    CHECK(segundos(r) >= .5f);
+    CHECK(segundos(r) <= 1.5f);
+    CHECK(energiaAcima(r, 1400) < energiaAcima(assobio(1), 1400) * .7f);
 }

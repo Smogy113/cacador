@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include "core/math.h"
 
 namespace sintese {
 namespace {
@@ -441,6 +442,72 @@ Amostras insetosLaco() {
             canal[c][i] += f(g.ruido()) * .5f * (.7f + .3f * std::sin(PI2 * tempo(i) / 3.f + c));
     }
     return estereo(emendar(canal[0], n, emenda), emendar(canal[1], n, emenda), 0.9f);
+}
+
+Amostras assobio(uint32_t semente) {
+    Gerador g(semente);
+    // "Fiu-fiuuu": a primeira nota sobe, a segunda sobe mais alto e cai devagar.
+    const float base = g.entre(1800, 2000), topo1 = g.entre(2500, 2700), topo2 = g.entre(2850, 3000);
+    const float fim = g.entre(1850, 2100);
+    const float d1 = g.entre(.2f, .26f), pausa = g.entre(.07f, .11f), d2 = g.entre(.48f, .6f);
+    const float vibHz = g.entre(5.f, 6.5f), vibProf = g.entre(.008f, .014f);
+    Vetor a(amostras(d1 + pausa + d2 + .05f), 0.f);
+    auto nota = [&](float inicio, float dur, bool segunda) {
+        const size_t o = amostras(inicio), n = amostras(dur);
+        float fase = 0;
+        for (size_t i = 0; i < n && o + i < a.size(); ++i) {
+            const float u = float(i) / float(n), t = tempo(i);
+            float hz;
+            if (!segunda) hz = lerp(base, topo1, smoothstep(0.f, .7f, u));
+            else hz = u < .3f ? lerp(base + 150, topo2, smoothstep(0.f, .3f, u)) : lerp(topo2, fim, smoothstep(.3f, 1.f, u));
+            hz *= 1.f + vibProf * std::sin(PI2 * vibHz * t) * smoothstep(0.f, .3f, u);  // vibrato chega aos poucos
+            fase += PI2 * hz / T;
+            const float env = std::min(1.f, t / .03f) * std::min(1.f, (1.f - u) * dur / (segunda ? .18f : .05f));
+            a[o + i] += (std::sin(fase) + .03f * std::sin(2.f * fase)) * env;
+        }
+    };
+    nota(.01f, d1, false);
+    nota(.01f + d1 + pausa, d2, true);
+    // Sopro: ruído estreito em volta do tom, só enquanto há som.
+    Vetor sopro(a.size());
+    for (size_t i = 0; i < a.size(); ++i) sopro[i] = g.ruido();
+    filtrar(sopro, Biquad::banda(2500, 1.6f));
+    filtrar(sopro, Biquad::alta(1600, 1.f));
+    float env = 0;
+    for (size_t i = 0; i < a.size(); ++i) {
+        env += (std::fabs(a[i]) - env) * .01f;
+        a[i] += sopro[i] * env * .5f;
+    }
+    pontas(a, .002f, .03f);
+    return mono(std::move(a), .8f);
+}
+
+Amostras relincho(uint32_t semente) {
+    Gerador g(semente);
+    const float dur = g.entre(.75f, 1.f);
+    const float f0 = g.entre(820, 950), f1 = g.entre(380, 460), trem = g.entre(18, 26);
+    Vetor voz(amostras(dur), 0.f);
+    float fase = 0;
+    for (size_t i = 0; i < voz.size(); ++i) {
+        const float u = float(i) / float(voz.size()), t = tempo(i);
+        // relincho: começa agudo, cai e treme cada vez mais rápido e fundo
+        const float hz = lerp(f0, f1, std::pow(u, .7f)) * (1.f + (.02f + .08f * u) * std::sin(PI2 * trem * (1.f + .4f * u) * t));
+        fase += PI2 * hz / T;
+        float s = 0;
+        for (int k = 1; k <= 6; ++k) s += std::sin(k * fase) / float(k * k);
+        const float env = std::min(1.f, t / .04f) * std::pow(1.f - u, .6f);
+        voz[i] = s * env * (1.f + .08f * g.ruido());
+    }
+    // formantes do focinho
+    Vetor f1v = voz, f2v = voz;
+    filtrar(f1v, Biquad::banda(750, 1.2f));
+    filtrar(f2v, Biquad::banda(1700, 2.f));
+    Vetor a(voz.size() + amostras(.22f), 0.f);
+    for (size_t i = 0; i < voz.size(); ++i) a[i] = .5f * voz[i] + f1v[i] + .35f * f2v[i];
+    // bufo no fim: ar pelas narinas
+    rajada(a, g, voz.size() - amostras(.05f), .2f, 600, .8f, .02f, 15.f, .25f);
+    pontas(a, .002f, .03f);
+    return mono(std::move(a), .8f);
 }
 
 float energiaAcima(const Amostras& a, float hz) {

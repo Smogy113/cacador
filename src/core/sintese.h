@@ -25,6 +25,8 @@ Amostras recarga(uint32_t semente);
 Amostras portaRangido(uint32_t semente);
 Amostras portaBatente(uint32_t semente);
 Amostras ave(uint32_t semente);
+Amostras assobio(uint32_t semente);   // assobio humano de dois tons (chamar o cavalo)
+Amostras relincho(uint32_t semente);  // cavalo atendendo
 Amostras ventoLaco();    // estéreo, 8 s, repete sem emenda
 Amostras insetosLaco();  // estéreo, 6 s, repete sem emenda
 
